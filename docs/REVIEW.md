@@ -68,3 +68,36 @@ ws:// بدون العلم        → IllegalArgumentException: plain ws:// is re
 
 النشر بس. `docs/DEPLOY.md` فيه الخطوات واللوج المتوقع، ومتنفذتش لحد موافقة صاحب
 الحساب.
+
+---
+
+# نسخة 0.5.0 — الدايرة العايمة والبلاطة والصوت
+
+## اللي اتضاف
+
+| # | الحاجة | الملف | ملاحظة |
+|---|---|---|---|
+| ١ | دايرة عايمة فوق أي برنامج | `overlay/OverlayService.kt` + `res/layout/overlay_bubble.xml` | `TYPE_APPLICATION_OVERLAY`، تتسحب بالصبع، دوسة واحدة تفتح الشريحة |
+| ٢ | شريحة: ميك + كتابة + إرسال | `res/layout/overlay_panel.xml` | `SpeechRecognizer` بـ`ar-EG`، والنص بيتبعت كـ`chat` على نفس القناة المشفّرة |
+| ٣ | بلاطة في الإعدادات السريعة | `overlay/AssistTileService.kt` | `TileService`، دوسة واحدة تفتح نفس الشريحة |
+| ٤ | أوامر نصية جديدة | `command/CommandRouter.kt` | `ui.tap`, `ui.type`, `ui.open`, `ui.back`, `ui.home`, `screen.text`, `notif.list` |
+| ٥ | رسالة صوتية من الطرف التاني | `voice/AudioPlayer.kt` + `say.audio` | الملف بييجي أجزاء base64، بيتجمّع في ملف مؤقت، بيتشغّل مرة وبيتمسح؛ `AudioFocus` بيخفّض أي صوت تاني مؤقتًا |
+| ٦ | رد صوتي محلي (اختياري) | `voice/Speaker.kt` | `TextToSpeech` عربي، **مقفول افتراضيًا**، المفتاح في الشريحة وبيتحفظ |
+| ٧ | أمر `say` | `CommandRouter` | بيعرض الرد في الشريحة، وبينطقه بس لو مفتاح المستخدم مفتوح أو `speak:true` |
+| ٨ | خطوة ٥ في شاشة التهيئة | `ui/MainActivity.kt` + `activity_main.xml` | إذن «الرسم فوق التطبيقات» + زرار تشغيل/إخفاء الدايرة، وحالة كل خطوة بتتعلّم |
+
+## التحقق
+
+```
+gradle assembleRelease        → BUILD SUCCESSFUL
+gradle lint                   → 0 أخطاء (15 تحذير تجميلي، مفيش خطأ)
+aapt2 dump badging            → com.instinct.middleman versionCode 9 versionName 0.5.0، targetSdk 33
+apksigner verify              → v1 + v2 + v3 صحيحة، نفس الشهادة 19fd550b…
+```
+
+## اللي مااتحققش منه (محتاج جهاز)
+
+- إن الدايرة بتظهر فعلًا فوق شاشة برنامج تاني على ColorOS، وإن السحب مش بيتلخبط مع الدوسة.
+- إن `SpeechRecognizer` بيرجّع نص عربي مصري مفهوم (الجهاز لازم يكون فيه خدمة تحويل كلام، و`queries` في المانيفست بتخلي النظام يلاقيها).
+- إن `say.audio` بيشتغل مع opus/ogg بالتحديد، وإن `AudioFocus` بيخفّض الموسيقى على أندرويد ١٣.
+- البلاطة: لازم تظهر في شريط الإعدادات السريع بعد ما تتضاف يدويًا من زرار التعديل.
