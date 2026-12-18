@@ -9,11 +9,33 @@
     <string name="notif_stopped">متوقف</string>
     <string name="action_stop">إيقاف فوري</string>
 
-    <string name="btn_role">خلّيه مساعد الجهاز الافتراضي</string>
-    <string name="btn_access">تشغيل خدمة قراءة الشاشة</string>
-    <string name="btn_notif">تشغيل قراءة الإشعارات</string>
-    <string name="btn_start">تشغيل القناة</string>
-    <string name="btn_stop">إيقاف فوري</string>
     <string name="btn_save_url">حفظ عنوان الوسيط</string>
     <string name="hint_relay">عنوان الوسيط: wss://…</string>
+    <string name="btn_start">تشغيل القناة</string>
+    <string name="btn_stop">إيقاف فوري</string>
+
+    <string name="section_steps">خطوات التشغيل</string>
+    <string name="section_channel">القناة</string>
+
+    <string name="step1_title">١) السماح بالإعدادات المقيدة</string>
+    <string name="step1_help">أوبو بتقفل الصلاحيات الحساسة للبرامج اللي مش من متجر جوجل. من شاشة معلومات التطبيق: دوس على النقط الثلاثة فوق يمين، واختار «السماح بالإعدادات المقيدة».</string>
+    <string name="step1_button">افتح معلومات التطبيق</string>
+
+    <string name="step2_title">٢) تفعيل خدمة قراءة الشاشة</string>
+    <string name="step2_help">من إعدادات الوصول، اختار «إنستنكت مساعد» وشغّله، ووافق على التنبيه.</string>
+    <string name="step2_button">افتح إعدادات الوصول</string>
+
+    <string name="step3_title">٣) الوصول للإشعارات</string>
+    <string name="step3_help">من إعدادات الوصول للإشعارات، فعّل «إنستنكت مساعد».</string>
+    <string name="step3_button">افتح إعدادات الإشعارات</string>
+
+    <string name="step4_title">٤) تعيينه مساعد الجهاز</string>
+    <string name="step4_help">ده اللي بيخلي الدوسة الطويلة على زور الهوم تفتحه بدل جوجل.</string>
+    <string name="step4_button">اختاره مساعد افتراضي</string>
+
+    <string name="state_on">✅ مفعّلة</string>
+    <string name="state_off">❌ مش مفعّلة</string>
+    <string name="banner_all_ready">كل الصلاحيات جاهزة ✅</string>
+    <string name="banner_missing_prefix">ناقص: </string>
+    <string name="banner_stopped">البرنامج متوقف — اضغط «تشغيل القناة»</string>
 </resources>

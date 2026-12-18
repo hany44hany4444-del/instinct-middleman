@@ -7,6 +7,7 @@ import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -23,6 +24,11 @@ import com.instinct.middleman.core.State
 import com.instinct.middleman.notify.NotificationRelayService
 import com.instinct.middleman.relay.RelayConfig
 
+/**
+ * The setup screen. Four steps, in the order Android and ColorOS require, each
+ * with a button that opens the exact system page. Every step shows its state, and
+ * the banner says what is still missing, so nothing fails silently.
+ */
 class MainActivity : Activity() {
 
     private val refresh: () -> Unit = { render() }
@@ -49,13 +55,18 @@ class MainActivity : Activity() {
             Toast.makeText(this, "اتحفظ", Toast.LENGTH_SHORT).show()
             render()
         }
-        findViewById<Button>(R.id.btnRole).setOnClickListener { requestAssistantRole() }
-        findViewById<Button>(R.id.btnAccess).setOnClickListener {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+
+        findViewById<Button>(R.id.btnStep1).setOnClickListener { openAppInfo() }
+        findViewById<Button>(R.id.btnStep2).setOnClickListener {
+            runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                .onFailure { toastSettings() }
         }
-        findViewById<Button>(R.id.btnNotif).setOnClickListener {
-            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        findViewById<Button>(R.id.btnStep3).setOnClickListener {
+            runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                .onFailure { toastSettings() }
         }
+        findViewById<Button>(R.id.btnStep4).setOnClickListener { requestAssistantRole() }
+
         findViewById<Button>(R.id.btnStart).setOnClickListener {
             Arm.save(this, true)
             runCatching { BridgeService.start(this) }
@@ -84,23 +95,36 @@ class MainActivity : Activity() {
     }
 
     private fun render() {
-        val state = findViewById<TextView>(R.id.statusText)
-        state.text = when {
-            !State.armed -> "الحالة: متوقف (الإيقاف الفوري شغال)"
-            State.connected -> "الحالة: متصل بالوسيط — القناة مفتوحة"
-            BridgeService.isRunning -> "الحالة: شغال، بجرب أوصل بالوسيط…"
-            else -> "الحالة: جاهز بس القناة مقفولة"
+        val accessibility = accessibilityOn()
+        val notifications = notificationAccessOn()
+        val assistant = assistantRoleHeld()
+
+        val missing = mutableListOf<String>()
+        if (!accessibility) missing.add("خدمة قراءة الشاشة")
+        if (!notifications) missing.add("الوصول للإشعارات")
+        if (!assistant) missing.add("تعيينه مساعد الجهاز")
+
+        val banner = findViewById<TextView>(R.id.bannerText)
+        banner.text = when {
+            !State.armed -> getString(R.string.banner_stopped)
+            missing.isEmpty() -> getString(R.string.banner_all_ready)
+            else -> getString(R.string.banner_missing_prefix) + missing.joinToString("، ")
         }
 
-        val perms = findViewById<TextView>(R.id.permText)
-        perms.text = buildString {
-            append(if (assistantRoleHeld()) "✅ " else "❌ ")
-            append("مساعد الجهاز الافتراضي\n")
-            append(if (accessibilityOn()) "✅ " else "❌ ")
-            append("خدمة قراءة الشاشة\n")
-            append(if (notificationAccessOn()) "✅ " else "❌ ")
-            append("قراءة الإشعارات")
+        val state = findViewById<TextView>(R.id.statusText)
+        state.text = when {
+            !State.armed -> "القناة: متوقفة"
+            State.connected -> "القناة: متصلة بالوسيط"
+            BridgeService.isRunning -> "القناة: شغالة، بجرب أوصل بالوسيط…"
+            else -> "القناة: مقفولة — اضغط «تشغيل القناة»"
         }
+
+        // Step 1 has no readable system flag of its own: it is the gate that lets
+        // steps 2 and 3 be granted at all, so it counts as done once either works.
+        markStep(R.id.step1State, R.string.step1_title, accessibility || notifications || assistant)
+        markStep(R.id.step2State, R.string.step2_title, accessibility)
+        markStep(R.id.step3State, R.string.step3_title, notifications)
+        markStep(R.id.step4State, R.string.step4_title, assistant)
 
         val config = RelayConfig.load(this)
         findViewById<TextView>(R.id.addrText).text = when {
@@ -111,17 +135,30 @@ class MainActivity : Activity() {
         findViewById<TextView>(R.id.roomText).text =
             if (config == null) "غرفة الجهاز: —" else "غرفة الجهاز: " + config.roomId
         findViewById<TextView>(R.id.tokenText).text = "كود الاقتران: " + Pairing.code(this)
-        findViewById<TextView>(R.id.fpText).text = "بصمة المفتاح: " + keyFingerprint()
         findViewById<TextView>(R.id.lastCmdText).text =
             if (State.currentCommand.isEmpty()) "آخر أمر: —" else "آخر أمر: " + State.currentCommand
     }
 
-    private fun keyFingerprint(): String = runCatching {
-        val code = Pairing.code(this)
-        val digest = java.security.MessageDigest.getInstance("SHA-256")
-            .digest(com.instinct.middleman.crypto.Box.deriveKey(code).encoded)
-        digest.take(8).joinToString(":") { String.format("%02X", it) }
-    }.getOrDefault("—")
+    private fun markStep(viewId: Int, titleId: Int, done: Boolean) {
+        val state = if (done) getString(R.string.state_on) else getString(R.string.state_off)
+        findViewById<TextView>(viewId).text = getString(titleId) + " — " + state
+    }
+
+    private fun openAppInfo() {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+            .setData(Uri.parse("package:$packageName"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { startActivity(intent) }.onFailure { toastSettings() }
+        Toast.makeText(
+            this,
+            "من معلومات التطبيق: النقط الثلاثة فوق يمين ← «السماح بالإعدادات المقيدة»",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
+    private fun toastSettings() {
+        Toast.makeText(this, "افتح الإعدادات يدويًا واختار البرنامج", Toast.LENGTH_LONG).show()
+    }
 
     private fun requestAssistantRole() {
         if (Build.VERSION.SDK_INT >= 29) {
@@ -131,14 +168,14 @@ class MainActivity : Activity() {
                     Toast.makeText(this, "البرنامج مساعد الجهاز بالفعل", Toast.LENGTH_SHORT).show()
                     return
                 }
-                startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT), REQ_ROLE)
+                runCatching {
+                    startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT), REQ_ROLE)
+                }.onFailure { toastSettings() }
                 return
             }
         }
         runCatching { startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }
-            .onFailure {
-                Toast.makeText(this, "افتح الإعدادات واختار البرنامج كمساعد افتراضي", Toast.LENGTH_LONG).show()
-            }
+            .onFailure { toastSettings() }
     }
 
     private fun assistantRoleHeld(): Boolean {

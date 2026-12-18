@@ -21,44 +21,124 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/bannerText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="#1B4A38"
+            android:padding="12dp"
+            android:textSize="15sp" />
+
+        <TextView
             android:id="@+id/statusText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:textSize="16sp" />
-
-        <TextView
-            android:id="@+id/permText"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:lineSpacingExtra="6dp"
+            android:layout_marginTop="8dp"
             android:textSize="15sp" />
 
-        <Button
-            android:id="@+id/btnRole"
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/btn_role" />
+            android:layout_marginTop="20dp"
+            android:text="@string/section_steps"
+            android:textColor="#C9A227"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/step1State"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/step1_help"
+            android:textSize="13sp" />
 
         <Button
-            android:id="@+id/btnAccess"
+            android:id="@+id/btnStep1"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/btn_access" />
+            android:text="@string/step1_button" />
+
+        <TextView
+            android:id="@+id/step2State"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/step2_help"
+            android:textSize="13sp" />
 
         <Button
-            android:id="@+id/btnNotif"
+            android:id="@+id/btnStep2"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/btn_notif" />
+            android:text="@string/step2_button" />
+
+        <TextView
+            android:id="@+id/step3State"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/step3_help"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/btnStep3"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/step3_button" />
+
+        <TextView
+            android:id="@+id/step4State"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/step4_help"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/btnStep4"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/step4_button" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:text="@string/section_channel"
+            android:textColor="#C9A227"
+            android:textSize="17sp"
+            android:textStyle="bold" />
 
         <EditText
             android:id="@+id/relayUrl"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="8dp"
             android:hint="@string/hint_relay"
             android:importantForAutofill="no"
             android:inputType="textUri"
@@ -74,39 +154,32 @@
             android:id="@+id/addrText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:textSize="15sp" />
-
-        <TextView
-            android:id="@+id/tokenText"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:fontFamily="monospace"
-            android:textSize="13sp" />
+            android:layout_marginTop="10dp"
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/roomText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:fontFamily="monospace"
             android:textSize="13sp" />
 
         <TextView
-            android:id="@+id/fpText"
+            android:id="@+id/tokenText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:fontFamily="monospace"
-            android:textSize="12sp" />
+            android:textIsSelectable="true"
+            android:textSize="13sp" />
 
         <TextView
             android:id="@+id/lastCmdText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:textSize="15sp" />
+            android:layout_marginTop="10dp"
+            android:textSize="14sp" />
 
         <Button
             android:id="@+id/btnStart"

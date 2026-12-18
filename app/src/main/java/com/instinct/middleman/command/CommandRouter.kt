@@ -109,7 +109,7 @@ class CommandRouter(private val context: Context) {
 
             "notify.list" -> {
                 val relay = NotificationRelayService.instance
-                    ?: throw CommandException("notification listener is off")
+                    ?: throw CommandException("الوصول للإشعارات مش مفعّل — افتح البرنامج ونفّذ خطوة ٣")
                 JSONObject().put(
                     "notifications",
                     relay.recent(args.optLong("sinceMs", 0L), args.optInt("limit", 30))
@@ -118,7 +118,7 @@ class CommandRouter(private val context: Context) {
 
             "notify.dismiss" -> {
                 val relay = NotificationRelayService.instance
-                    ?: throw CommandException("notification listener is off")
+                    ?: throw CommandException("الوصول للإشعارات مش مفعّل — افتح البرنامج ونفّذ خطوة ٣")
                 JSONObject().put("done", relay.dismiss(require(args, "key")))
             }
 
@@ -174,8 +174,8 @@ class CommandRouter(private val context: Context) {
         return cleaned
     }
 
-    private fun screen(): ScreenService =
-        ScreenService.instance ?: throw CommandException("screen-reading service is off")
+    private fun screen(): ScreenService = ScreenService.instance
+        ?: throw CommandException("خدمة قراءة الشاشة مش مفعّلة — افتح البرنامج ونفّذ خطوة ٢")
 
     private fun require(args: JSONObject, name: String): String {
         val value = args.optString(name, "")
