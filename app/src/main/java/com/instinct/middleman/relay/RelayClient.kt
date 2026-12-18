@@ -17,7 +17,9 @@ import javax.crypto.spec.SecretKeySpec
  */
 class RelayClient(
     private val config: RelayConfig,
-    private val router: CommandRouter
+    private val router: CommandRouter,
+    /** Called once when the first frame of a client decrypts with this code. */
+    private val onFirstContact: () -> Unit = {}
 ) {
 
     private val key: SecretKeySpec = Box.deriveKey(config.code)
@@ -157,6 +159,8 @@ class RelayClient(
         }
     }
 
+    private var contacted = false
+
     private fun handle(frame: String) {
         val plain = try {
             Box.open(key, frame, aad)
@@ -168,6 +172,10 @@ class RelayClient(
                 runCatching { socket?.close() }
             }
             return
+        }
+        if (!contacted) {
+            contacted = true
+            runCatching { onFirstContact() }
         }
         val request = runCatching { JSONObject(plain) }.getOrNull() ?: return
         val cmd = request.optString("cmd", "")

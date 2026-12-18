@@ -50,6 +50,12 @@ class BridgeService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START -> Arm.save(this, true) // the user asked for it, right now
+            ACTION_RESTART -> {
+                // The pairing code changed: drop the old socket and open a new one
+                // with the new key. Nothing the old client sends can be read now.
+                client?.stop()
+                client = null
+            }
             else -> {
                 // A restart by the system must not re-arm a channel the user stopped.
                 if (!Arm.load(this)) {
@@ -82,7 +88,9 @@ class BridgeService : Service() {
             State.changed()
             return
         }
-        val relay = RelayClient(config, CommandRouter(applicationContext))
+        val relay = RelayClient(config, CommandRouter(applicationContext)) {
+            Pairing.markUsed(applicationContext)
+        }
         client = relay
         relay.start()
         instance = this
@@ -168,6 +176,7 @@ class BridgeService : Service() {
     companion object {
         const val ACTION_START = "com.instinct.middleman.action.START"
         const val ACTION_STOP = "com.instinct.middleman.action.STOP"
+        const val ACTION_RESTART = "com.instinct.middleman.action.RESTART"
         const val NOTIFICATION_ID = 4711
 
         @Volatile
@@ -180,6 +189,13 @@ class BridgeService : Service() {
         fun start(context: Context) {
             val intent = Intent(context, BridgeService::class.java).setAction(ACTION_START)
             context.startForegroundService(intent)
+        }
+
+        /** Reconnects with a freshly rotated code. */
+        fun restart(context: Context) {
+            val intent = Intent(context, BridgeService::class.java).setAction(ACTION_RESTART)
+            runCatching { context.startForegroundService(intent) }
+                .onFailure { runCatching { context.startService(intent) } }
         }
 
         /** Comes back after a reboot or an update, without re-arming anything. */

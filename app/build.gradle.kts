@@ -20,8 +20,8 @@ android {
         applicationId = "com.instinct.middleman"
         minSdk = 26
         targetSdk = 33
-        versionCode = 10
-        versionName = "0.6.0"
+        versionCode = 11
+        versionName = "0.7.0"
     }
 
     signingConfigs {

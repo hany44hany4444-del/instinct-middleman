@@ -73,6 +73,14 @@
     <string name="step5_button">افتح إذن الرسم فوق التطبيقات</string>
     <string name="btn_overlay_on">تشغيل الدايرة العايمة</string>
     <string name="btn_overlay_off">إخفاء الدايرة العايمة</string>
+    <string name="code_warning">الكود ده مفتاح جهازك — ابعته مرة واحدة بس، ولو حد شافه غيره فورًا.</string>
+    <string name="btn_rotate_code">تدوير كود الاقتران</string>
+    <string name="btn_show_qr">اعرضه QR</string>
+    <string name="qr_title">كود الاقتران</string>
+    <string name="qr_help">امسحه من الجهاز التاني. متصوّرهوش ومتبعتوش في شات.</string>
+    <string name="rotate_suggest">حد دخل بكودك — الأفضل تدوّره دلوقتي عشان الكود القديم ميفضلش شغال.</string>
+    <string name="rotated">اتغير — أي عميل قديم مش هيقدر يدخل تاني</string>
+    <string name="qr_unavailable">مش قادر أرسم QR على الجهاز ده</string>
     <string name="warn_service_down">تحذير: خدمة القناة مش شغالة — مش هيوصلك أي أمر دلوقتي.</string>
     <string name="btn_warn_start">شغّلها حالًا</string>
     <string name="step6_title">٦) استثناء البرنامج من توفير البطارية</string>

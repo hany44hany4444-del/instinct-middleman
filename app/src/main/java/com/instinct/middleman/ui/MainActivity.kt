@@ -68,7 +68,8 @@ class MainActivity : Activity() {
         }
 
         findViewById<Button>(R.id.btnCopyCode).setOnClickListener { copyCode() }
-        findViewById<Button>(R.id.btnShareCode).setOnClickListener { shareCode() }
+        findViewById<Button>(R.id.btnShowQr).setOnClickListener { showQr() }
+        findViewById<Button>(R.id.btnRotateCode).setOnClickListener { rotatePairing() }
 
         findViewById<Button>(R.id.btnStep1).setOnClickListener { openAppInfo() }
         findViewById<Button>(R.id.btnStep5).setOnClickListener { openOverlaySettings() }
@@ -157,6 +158,8 @@ class MainActivity : Activity() {
         markStep(R.id.step4State, R.string.step4_title, assistant)
         markStep(R.id.step5State, R.string.step5_title, android.provider.Settings.canDrawOverlays(this))
         markStep(R.id.step6State, R.string.step6_title, batteryUnrestricted())
+        findViewById<TextView>(R.id.rotateSuggest).visibility =
+            if (Pairing.needsRotation(this)) android.view.View.VISIBLE else android.view.View.GONE
         findViewById<TextView>(R.id.warnText).visibility =
             if (State.armed && !BridgeService.isRunning) android.view.View.VISIBLE
             else android.view.View.GONE
@@ -197,14 +200,39 @@ class MainActivity : Activity() {
         Toast.makeText(this, getString(R.string.copied), Toast.LENGTH_SHORT).show()
     }
 
-    private fun shareCode() {
-        val code = Pairing.code(this)
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, "كود اقتران إنستنكت مساعد:\n" + code)
+    private fun showQr() {
+        val grid = com.instinct.middleman.qr.QrCode.encode(Pairing.code(this))
+        if (grid == null) {
+            Toast.makeText(this, getString(R.string.qr_unavailable), Toast.LENGTH_SHORT).show()
+            return
         }
-        runCatching { startActivity(Intent.createChooser(send, getString(R.string.btn_share_code))) }
-            .onFailure { Toast.makeText(this, "مفيش تطبيق يبعت الرسالة", Toast.LENGTH_SHORT).show() }
+        val image = android.widget.ImageView(this)
+        image.setImageBitmap(com.instinct.middleman.qr.QrBitmap.render(grid))
+        val help = TextView(this).apply {
+            text = getString(R.string.qr_help)
+            setPadding(24, 24, 24, 0)
+        }
+        val box = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            addView(image)
+            addView(help)
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle(getString(R.string.qr_title))
+            .setView(box)
+            .setPositiveButton("تمام", null)
+            .show()
+    }
+
+    /**
+     * A new salt and a new secret: the room and the key both change, so a code
+     * that leaked stops working the moment the channel reconnects.
+     */
+    private fun rotatePairing() {
+        Pairing.rotate(this)
+        BridgeService.restart(this)
+        Toast.makeText(this, getString(R.string.rotated), Toast.LENGTH_LONG).show()
+        render()
     }
 
     private fun batteryUnrestricted(): Boolean {

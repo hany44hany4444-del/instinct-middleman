@@ -224,6 +224,16 @@
             android:textSize="13sp" />
 
         <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="#7A4A00"
+            android:padding="10dp"
+            android:text="@string/code_warning"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
             android:id="@+id/codeSaltText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -262,12 +272,31 @@
                 android:text="@string/btn_copy_code" />
 
             <Button
-                android:id="@+id/btnShareCode"
+                android:id="@+id/btnShowQr"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="@string/btn_share_code" />
+                android:text="@string/btn_show_qr" />
         </LinearLayout>
+
+        <Button
+            android:id="@+id/btnRotateCode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/btn_rotate_code" />
+
+        <TextView
+            android:id="@+id/rotateSuggest"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="#3A2A00"
+            android:padding="10dp"
+            android:text="@string/rotate_suggest"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
 
         <TextView
             android:id="@+id/lastCmdText"
