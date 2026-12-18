@@ -81,6 +81,11 @@
     <string name="rotate_suggest">حد دخل بكودك — الأفضل تدوّره دلوقتي عشان الكود القديم ميفضلش شغال.</string>
     <string name="rotated">اتغير — أي عميل قديم مش هيقدر يدخل تاني</string>
     <string name="qr_unavailable">مش قادر أرسم QR على الجهاز ده</string>
+    <string name="status_connected">متصل</string>
+    <string name="status_trying">بيحاول يوصل…</string>
+    <string name="status_stopped">واقف</string>
+    <string name="btn_reconnect">إعادة الاتصال الآن</string>
+    <string name="never">لسه ما حصلش</string>
     <string name="warn_service_down">تحذير: خدمة القناة مش شغالة — مش هيوصلك أي أمر دلوقتي.</string>
     <string name="btn_warn_start">شغّلها حالًا</string>
     <string name="step6_title">٦) استثناء البرنامج من توفير البطارية</string>

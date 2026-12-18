@@ -142,6 +142,7 @@ class RelayClient(
 
         override fun onOpen() {
             State.connected = true
+            State.lastConnectedAt = System.currentTimeMillis()
             State.changed()
             send(JSONObject().put("cmd", "hello").put("role", "device").put("v", PROTOCOL_VERSION))
         }

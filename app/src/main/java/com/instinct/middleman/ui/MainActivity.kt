@@ -70,6 +70,11 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.btnCopyCode).setOnClickListener { copyCode() }
         findViewById<Button>(R.id.btnShowQr).setOnClickListener { showQr() }
         findViewById<Button>(R.id.btnRotateCode).setOnClickListener { rotatePairing() }
+        findViewById<Button>(R.id.btnReconnect).setOnClickListener {
+            BridgeService.restart(this)
+            Toast.makeText(this, "بجرب أوصل تاني…", Toast.LENGTH_SHORT).show()
+            render()
+        }
 
         findViewById<Button>(R.id.btnStep1).setOnClickListener { openAppInfo() }
         findViewById<Button>(R.id.btnStep5).setOnClickListener { openOverlaySettings() }
@@ -118,10 +123,13 @@ class MainActivity : Activity() {
         super.onResume()
         State.observe(refresh)
         render()
+        handler.removeCallbacks(ticker)
+        handler.post(ticker)
     }
 
     override fun onPause() {
         State.forget(refresh)
+        handler.removeCallbacks(ticker)
         super.onPause()
     }
 
@@ -141,6 +149,24 @@ class MainActivity : Activity() {
             missing.isEmpty() -> getString(R.string.banner_all_ready)
             else -> getString(R.string.banner_missing_prefix) + missing.joinToString("، ")
         }
+
+        val dot = findViewById<android.view.View>(R.id.statusDot)
+        val big = findViewById<TextView>(R.id.statusBig)
+        when {
+            !State.armed || !BridgeService.isRunning -> {
+                dot.setBackgroundResource(R.drawable.dot_red)
+                big.text = getString(R.string.status_stopped)
+            }
+            State.connected -> {
+                dot.setBackgroundResource(R.drawable.dot_green)
+                big.text = getString(R.string.status_connected)
+            }
+            else -> {
+                dot.setBackgroundResource(R.drawable.dot_yellow)
+                big.text = getString(R.string.status_trying)
+            }
+        }
+        showTimes()
 
         val state = findViewById<TextView>(R.id.statusText)
         state.text = when {
@@ -183,6 +209,28 @@ class MainActivity : Activity() {
         findViewById<TextView>(R.id.lastCmdText).text =
             if (State.currentCommand.isEmpty()) "آخر أمر: —" else "آخر أمر: " + State.currentCommand
     }
+
+    private fun showTimes() {
+        val fmt = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
+        val connect = State.lastConnectedAt
+        findViewById<TextView>(R.id.lastConnectText).text = "آخر اتصال: " +
+            if (connect == 0L) getString(R.string.never) else fmt.format(java.util.Date(connect))
+        val command = State.lastCommandAt
+        val what = State.currentCommand
+        findViewById<TextView>(R.id.lastCommandText).text = "آخر أمر: " +
+            if (command == 0L || what.isEmpty()) getString(R.string.never)
+            else fmt.format(java.util.Date(command)) + " — " + what
+    }
+
+    /** Keeps the times honest while the screen is open. */
+    private val ticker = object : Runnable {
+        override fun run() {
+            showTimes()
+            handler.postDelayed(this, 1000L)
+        }
+    }
+
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
     private fun markStep(viewId: Int, titleId: Int, done: Boolean) {
         val state = if (done) getString(R.string.state_on) else getString(R.string.state_off)

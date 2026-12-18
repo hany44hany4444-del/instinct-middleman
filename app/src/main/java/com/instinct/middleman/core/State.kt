@@ -17,6 +17,13 @@ object State {
     @Volatile
     var connected: Boolean = false
 
+    /** When the channel last reached the relay, and when a command last ran. */
+    @Volatile
+    var lastConnectedAt: Long = 0L
+
+    @Volatile
+    var lastCommandAt: Long = 0L
+
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
 
     fun observe(listener: () -> Unit) {

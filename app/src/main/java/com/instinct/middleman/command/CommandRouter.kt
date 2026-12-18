@@ -30,6 +30,7 @@ class CommandRouter(private val context: Context) {
     fun dispatch(cmd: String, args: JSONObject): JSONObject {
         Policy.assertArmed()
         State.currentCommand = describe(cmd, args)
+        State.lastCommandAt = System.currentTimeMillis()
         State.changed()
 
         return when (cmd) {
