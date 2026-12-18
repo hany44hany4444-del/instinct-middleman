@@ -111,6 +111,13 @@ closes the connection and retries with backoff (2s doubling to 60s).
 | `say` | `text`, `speak?` | `{said}` — shows the reply in the floating panel; speaks it only if the user's voice switch is on or `speak` is true (local TTS, off by default) |
 | `say.audio` | `id`, `index`, `total`, `data` (base64) | `{ok, received, of}` per chunk; the last one answers `{ok, played, ms, bytes}` after playback |
 | `say.audio.cancel` | `id` | `{ok}` — drops a half-sent clip |
+| `shizuku.status` | – | `{ready, state, uid, version, note}` |
+| `display.secondary.open` | `app`, `width?`, `height?`, `dpi?` | `{displayId, app}` — a second screen via Shizuku |
+| `display.hidden` | same | alias of `display.secondary.open` |
+| `display.secondary.list` | – | `{displays:[id]}` |
+| `display.secondary.close` | – | `{done}` |
+| `display.secondary.shot` | `displayId` | `{shot, total, index, data}` — first PNG chunk |
+| `display.secondary.chunk` | `shot`, `index`, `total?` | `{index, data}` |
 
 ### Voice clips
 
@@ -137,3 +144,35 @@ Node references (`n12`) are valid until the next `screen.dump`.
 
 No screenshot, screen-record, audio, clipboard, file, location or contact
 command exists. Not disabled by a flag: there is no handler.
+
+
+---
+
+# نسخة 0.8.0 — Shizuku والشاشة التانية
+
+## اللي اتضاف
+
+| # | الحاجة | الملف | التفاصيل |
+|---|---|---|---|
+| ١ | دمج Shizuku | `libs/*.aar` + `ShizukuProvider` | مكتبة رسمية 13.1.5 (MIT)، محفوظة جوه الريبو مع sha256 في `docs/SHIZUKU.md` |
+| ٢ | تنفيذ بصلاحية shell | `shizuku/ShellService.kt` + `IShellService.aidl` | ٣ دوال بس: تنفيذ أمر كنص، تنفيذ أمر كبايتات، وإنهاء؛ الأوامر نفسها مكتوبة في الكود |
+| ٣ | عميل Shizuku | `shizuku/ShizukuClient.kt` | حالة واضحة: مش متسطّب / مش شغال / محتاج إذن / مرفوض / قديم / جاهز، وكل حالة ليها رسالة عربي |
+| ٤ | شاشة تانية | `shizuku/SecondaryDisplay.kt` | `overlay_display_devices` + `am start --display` + `screencap -d`؛ **مش مخفية** ومسماة «شاشة تانية» في كل مكان |
+| ٥ | أوامر جديدة | `CommandRouter` | `shizuku.status`, `display.secondary.open/list/close/shot/chunk` + `display.hidden` كاسم مستعار |
+| ٦ | خطوة ٧ في الشاشة | `MainActivity` + `activity_main.xml` | حالة Shizuku + زرار طلب الإذن + زرار فتح Shizuku |
+| ٧ | الإيقاف الفوري بيقفل كل حاجة | `BridgeService.shutdown` | بيقفل الشاشة التانية وبيفصل عن Shizuku وينادي `destroy` |
+
+## التحقق
+
+```
+gradle assembleRelease   → BUILD SUCCESSFUL
+gradle lint              → 0 أخطاء
+aapt2 dump badging       → versionCode 12، versionName 0.8.0، إذن moe.shizuku.manager.permission.API_V23 موجود
+xmltree                  → rikka.shizuku.ShizukuProvider متسجّل في المانيفست النهائي
+apksigner verify         → v1 + v2 + v3، نفس الشهادة
+```
+
+## اللي مااتحققش منه (محتاج جهاز)
+- إن Shizuku بيدي الإذن فعلًا وإن `bindUserService` بيشتغل على أندرويد ١٣ أوبو.
+- إن `overlay_display_devices` مسموح على ColorOS، وإن التطبيقات بتفتح على الشاشة التانية.
+- إن `screencap -d` بيرجّع صورة للشاشة المحاكاة على الجهاز ده.

@@ -20,8 +20,8 @@ android {
         applicationId = "com.instinct.middleman"
         minSdk = 26
         targetSdk = 33
-        versionCode = 11
-        versionName = "0.7.0"
+        versionCode = 12
+        versionName = "0.8.0"
     }
 
     signingConfigs {
@@ -39,6 +39,10 @@ android {
                 enableV4Signing = false
             }
         }
+    }
+
+    buildFeatures {
+        aidl = true
     }
 
     buildTypes {
@@ -68,6 +72,11 @@ android {
     }
 }
 
-// No third-party dependencies on purpose: framework APIs only.
+// Framework APIs only, plus Shizuku's own client libraries vendored into libs/
+// (MIT, see docs/SHIZUKU.md for the source and the checksums).
 dependencies {
+    implementation(files(rootProject.file("libs/api-13.1.5.aar")))
+    implementation(files(rootProject.file("libs/provider-13.1.5.aar")))
+    implementation(files(rootProject.file("libs/aidl-13.1.5.aar")))
+    implementation(files(rootProject.file("libs/shared-13.1.5.aar")))
 }

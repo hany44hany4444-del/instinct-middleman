@@ -79,6 +79,27 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.btnStep1).setOnClickListener { openAppInfo() }
         findViewById<Button>(R.id.btnStep5).setOnClickListener { openOverlaySettings() }
         findViewById<Button>(R.id.btnStep6).setOnClickListener { askBatteryExemption() }
+        findViewById<Button>(R.id.btnShizukuPerm).setOnClickListener {
+            com.instinct.middleman.shizuku.ShizukuClient.listenForPermission { granted ->
+                runOnUiThread {
+                    Toast.makeText(
+                        this,
+                        if (granted) "الإذن اتقبل" else "الإذن اترفض",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    render()
+                }
+            }
+            com.instinct.middleman.shizuku.ShizukuClient.requestPermission()
+        }
+        findViewById<Button>(R.id.btnShizukuOpen).setOnClickListener {
+            val open = packageManager.getLaunchIntentForPackage("moe.shizuku.manager")
+            if (open == null) {
+                Toast.makeText(this, "Shizuku مش متسطّب", Toast.LENGTH_SHORT).show()
+            } else {
+                runCatching { startActivity(open) }
+            }
+        }
         findViewById<TextView>(R.id.warnText).setOnClickListener {
             BridgeService.start(this)
             render()
@@ -184,6 +205,10 @@ class MainActivity : Activity() {
         markStep(R.id.step4State, R.string.step4_title, assistant)
         markStep(R.id.step5State, R.string.step5_title, android.provider.Settings.canDrawOverlays(this))
         markStep(R.id.step6State, R.string.step6_title, batteryUnrestricted())
+        val shizuku = com.instinct.middleman.shizuku.ShizukuClient.status(this)
+        markStep(R.id.step7State, R.string.step7_title,
+            shizuku.state == com.instinct.middleman.shizuku.ShizukuClient.State.READY)
+        findViewById<TextView>(R.id.shizukuNote).text = shizuku.message()
         findViewById<TextView>(R.id.rotateSuggest).visibility =
             if (Pairing.needsRotation(this)) android.view.View.VISIBLE else android.view.View.GONE
         findViewById<TextView>(R.id.warnText).visibility =

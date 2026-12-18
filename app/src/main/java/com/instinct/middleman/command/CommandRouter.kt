@@ -15,6 +15,8 @@ import com.instinct.middleman.core.CommandException
 import com.instinct.middleman.core.Policy
 import com.instinct.middleman.core.State
 import com.instinct.middleman.notify.NotificationRelayService
+import com.instinct.middleman.shizuku.SecondaryDisplay
+import com.instinct.middleman.shizuku.ShizukuClient
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -170,6 +172,65 @@ class CommandRouter(private val context: Context) {
                 JSONObject().put("ok", true)
             }
 
+            // ---- Shizuku: a second screen, made the only way ADB is allowed to ----
+            "shizuku.status" -> {
+                val status = ShizukuClient.status(context)
+                val out = JSONObject()
+                for ((k, v) in status.asJson()) out.put(k, v)
+                out
+            }
+
+            "display.secondary.open", "display.hidden" -> {
+                val wanted = require(args, "app")
+                val pkg = resolvePackage(wanted)
+                Policy.assertPackageAllowed(pkg)
+                val launch = context.packageManager.getLaunchIntentForPackage(pkg)
+                    ?: throw CommandException("مفيش برنامج بالاسم ده: $wanted")
+                val component = launch.component
+                    ?: throw CommandException("البرنامج $pkg مفيش له شاشة رئيسية")
+                val width = args.optInt("width", 1280).coerceIn(320, 3840)
+                val height = args.optInt("height", 720).coerceIn(320, 3840)
+                val dpi = args.optInt("dpi", 240).coerceIn(120, 640)
+                val id = SecondaryDisplay.open(
+                    context,
+                    component.packageName + "/" + component.className,
+                    width,
+                    height,
+                    dpi
+                )
+                JSONObject().put("displayId", id).put("app", pkg)
+            }
+
+            "display.secondary.list" -> {
+                val out = JSONArray()
+                SecondaryDisplay.list(context).forEach { out.put(it) }
+                JSONObject().put("displays", out)
+            }
+
+            "display.secondary.close" -> {
+                SecondaryDisplay.close(context)
+                JSONObject().put("done", true)
+            }
+
+            "display.secondary.shot", "display.hidden.shot" -> {
+                val id = args.optInt("displayId", 0)
+                val (shot, total) = SecondaryDisplay.shot(context, id)
+                JSONObject()
+                    .put("shot", shot)
+                    .put("total", total)
+                    .put("index", 0)
+                    .put("data", SecondaryDisplay.chunk(shot, 0))
+            }
+
+            "display.secondary.chunk" -> {
+                val shot = require(args, "shot")
+                val index = args.optInt("index", 0)
+                val total = args.optInt("total", -1)
+                val data = SecondaryDisplay.chunk(shot, index)
+                if (total > 0 && index >= total - 1) SecondaryDisplay.forget(shot)
+                JSONObject().put("index", index).put("data", data)
+            }
+
             "app.open" -> {
                 val pkg = require(args, "package")
                 Policy.assertPackageAllowed(pkg)
@@ -294,6 +355,12 @@ class CommandRouter(private val context: Context) {
         "ui.home" -> "بروح للشاشة الرئيسية"
         "screen.text" -> "بقرا نص الشاشة"
         "say" -> "برد صوتي (TTS)"
+        "shizuku.status" -> "بسأل Shizuku"
+        "display.secondary.open", "display.hidden" -> "بفتح شاشة تانية"
+        "display.secondary.list" -> "بعرض الشاشات"
+        "display.secondary.close" -> "بقفل الشاشة التانية"
+        "display.secondary.shot", "display.hidden.shot" -> "بصوّر الشاشة التانية"
+        "display.secondary.chunk" -> "بكمّل الصورة"
         "say.audio" -> "بشغّل رسالة صوتية"
         "say.audio.cancel" -> "بألغي الرسالة الصوتية"
         "dial" -> "بفتح لوحة الاتصال"

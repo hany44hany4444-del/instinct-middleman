@@ -114,6 +114,8 @@ class BridgeService : Service() {
 
     private fun shutdown() {
         releaseWakeLock()
+        runCatching { com.instinct.middleman.shizuku.SecondaryDisplay.close(this) }
+        runCatching { com.instinct.middleman.shizuku.ShizukuClient.release() }
         Arm.save(this, false)
         client?.stop()
         client = null

@@ -1,0 +1,162 @@
+package com.instinct.middleman.shizuku
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.ServiceConnection
+import android.content.pm.PackageManager
+import android.os.IBinder
+import android.util.Log
+import rikka.shizuku.Shizuku
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * The app-side half of Shizuku: is it there, is it running, may we use it, and
+ * the binding to the shell process when the answer is yes.
+ *
+ * Every failure is a value here, not an exception, so the screen and the channel
+ * can say in Arabic what exactly is missing.
+ */
+object ShizukuClient {
+
+    private const val TAG = "ShizukuClient"
+    const val PERMISSION_REQUEST = 4713
+
+    enum class State { NOT_INSTALLED, NOT_RUNNING, NEEDS_PERMISSION, DENIED, READY, TOO_OLD }
+
+    class Status(val state: State, val uid: Int, val version: Int) {
+        /** Arabic, ready to show or to send back over the channel. */
+        fun message(): String = when (state) {
+            State.NOT_INSTALLED ->
+                "Shizuku مش متسطّب على التليفون — نزّله من shizuku.rikka.app وسطّبه"
+            State.NOT_RUNNING ->
+                "Shizuku متسطّب بس مش شغال — افتحه وشغّله (بعد كل ريستارت لازم يتشغّل بكابل أو Wireless debugging)"
+            State.NEEDS_PERMISSION ->
+                "محتاج إذن Shizuku للبرنامج ده — افتح البرنامج ووافق"
+            State.DENIED ->
+                "الإذن مرفوض في Shizuku — افتح Shizuku وامنح الإذن للبرنامج"
+            State.TOO_OLD ->
+                "إصدار Shizuku قديم ($version) — لازم ١١ أو أحدث"
+            State.READY ->
+                "Shizuku جاهز (uid=$uid)"
+        }
+
+        fun asJson(): Map<String, Any> = mapOf(
+            "ready" to (state == State.READY),
+            "state" to state.name,
+            "uid" to uid,
+            "version" to version,
+            "note" to message()
+        )
+    }
+
+    private var service: IShellService? = null
+    private var binding: ServiceConnection? = null
+    private var args: Shizuku.UserServiceArgs? = null
+
+    @Volatile
+    private var latch: CountDownLatch? = null
+
+    private var permissionListener: Shizuku.OnRequestPermissionResultListener? = null
+
+    fun isInstalled(context: Context): Boolean = runCatching {
+        context.packageManager.getPackageInfo("moe.shizuku.manager", 0)
+        true
+    }.getOrDefault(false)
+
+    fun status(context: Context): Status {
+        val installed = isInstalled(context)
+        val alive = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+        if (!alive) {
+            return Status(if (installed) State.NOT_RUNNING else State.NOT_INSTALLED, -1, 0)
+        }
+        val version = runCatching { Shizuku.getVersion() }.getOrDefault(0)
+        val uid = runCatching { Shizuku.getUid() }.getOrDefault(-1)
+        if (runCatching { Shizuku.isPreV11() }.getOrDefault(true)) {
+            return Status(State.TOO_OLD, uid, version)
+        }
+        val granted = runCatching {
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        }.getOrDefault(false)
+        if (granted) return Status(State.READY, uid, version)
+        val denied = runCatching { Shizuku.shouldShowRequestPermissionRationale() }.getOrDefault(false)
+        return Status(if (denied) State.DENIED else State.NEEDS_PERMISSION, uid, version)
+    }
+
+    fun requestPermission() {
+        runCatching { Shizuku.requestPermission(PERMISSION_REQUEST) }
+    }
+
+    fun listenForPermission(onResult: (Boolean) -> Unit) {
+        permissionListener?.let { runCatching { Shizuku.removeRequestPermissionResultListener(it) } }
+        val listener = Shizuku.OnRequestPermissionResultListener { code, result ->
+            if (code == PERMISSION_REQUEST) onResult(result == PackageManager.PERMISSION_GRANTED)
+        }
+        permissionListener = listener
+        runCatching { Shizuku.addRequestPermissionResultListener(listener) }
+    }
+
+    /** Binds the shell process; returns null and keeps quiet when it is not possible. */
+    private fun bind(context: Context): IShellService? {
+        service?.let { return it }
+        if (status(context).state != State.READY) return null
+        val app = context.applicationContext
+        val userArgs = args ?: Shizuku.UserServiceArgs(
+            ComponentName(app.packageName, ShellService::class.java.name)
+        )
+            .daemon(false)
+            .processNameSuffix("shell")
+            .debuggable(false)
+            .version(1)
+            .also { args = it }
+
+        val gate = CountDownLatch(1)
+        latch = gate
+        val connection = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+                service = if (binder != null && binder.pingBinder()) {
+                    IShellService.Stub.asInterface(binder)
+                } else {
+                    null
+                }
+                gate.countDown()
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) {
+                service = null
+            }
+        }
+        binding = connection
+        return try {
+            Shizuku.bindUserService(userArgs, connection)
+            if (gate.await(8, TimeUnit.SECONDS)) service else null
+        } catch (t: Throwable) {
+            Log.w(TAG, "bind failed: ${t.message}")
+            null
+        }
+    }
+
+    fun execText(context: Context, cmd: List<String>): String? {
+        val shell = bind(context) ?: return null
+        return runCatching { shell.execText(cmd.toTypedArray()) }.getOrNull()
+    }
+
+    fun execBytes(context: Context, cmd: List<String>): ByteArray? {
+        val shell = bind(context) ?: return null
+        return runCatching { shell.execBytes(cmd.toTypedArray()) }.getOrNull()
+    }
+
+    /** Called by the kill switch: nothing of ours keeps running under Shizuku. */
+    fun release() {
+        val userArgs = args
+        val connection = binding
+        if (userArgs != null && connection != null) {
+            runCatching { Shizuku.unbindUserService(userArgs, connection, true) }
+        }
+        runCatching { service?.destroy() }
+        service = null
+        binding = null
+        permissionListener?.let { runCatching { Shizuku.removeRequestPermissionResultListener(it) } }
+        permissionListener = null
+    }
+}

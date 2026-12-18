@@ -91,4 +91,8 @@
     <string name="step6_title">٦) استثناء البرنامج من توفير البطارية</string>
     <string name="step6_help">من غيره أندرويد بيقفل الشبكة والتطبيق في الخلفية بعد شوية، والقناة بتقع.</string>
     <string name="step6_button">افتح استثناء البطارية</string>
+    <string name="step7_title">٧) Shizuku (اختياري — للشاشة التانية)</string>
+    <string name="step7_help">من غير Shizuku البرنامج بيشتغل عادي. Shizuku بيدي صلاحية ADB، وبها نقدر نفتح شاشة تانية ونصوّرها.</string>
+    <string name="btn_shizuku_perm">اطلب إذن Shizuku</string>
+    <string name="btn_shizuku_open">افتح Shizuku</string>
 </resources>
