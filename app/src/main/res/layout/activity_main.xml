@@ -126,6 +126,32 @@
             android:text="@string/step4_button" />
 
         <TextView
+            android:id="@+id/step5State"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/step5_help"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/btnStep5"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/step5_button" />
+
+        <Button
+            android:id="@+id/btnOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/btn_overlay_on" />
+
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="22dp"

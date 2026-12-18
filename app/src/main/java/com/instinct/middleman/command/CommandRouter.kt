@@ -8,6 +8,9 @@ import android.os.Looper
 import com.instinct.middleman.access.ScreenService
 import com.instinct.middleman.bridge.BridgeService
 import com.instinct.middleman.core.Arm
+import com.instinct.middleman.overlay.OverlayBridge
+import com.instinct.middleman.voice.AudioPlayer
+import com.instinct.middleman.voice.Speaker
 import com.instinct.middleman.core.CommandException
 import com.instinct.middleman.core.Policy
 import com.instinct.middleman.core.State
@@ -95,6 +98,77 @@ class CommandRouter(private val context: Context) {
 
             "system.global" -> JSONObject().put("done", screen().globalAction(require(args, "action")))
 
+            // Text-level commands: what a person would say out loud.
+            "ui.tap" -> {
+                val label = args.optString("text", "")
+                val done = if (label.isNotEmpty()) {
+                    screen().tapByText(label)
+                } else {
+                    screen().tap(
+                        args.optDouble("x", 0.0).toFloat(),
+                        args.optDouble("y", 0.0).toFloat(),
+                        args.optLong("durationMs", 60L)
+                    )
+                }
+                JSONObject().put("done", done)
+            }
+
+            "ui.type" -> {
+                val ref = if (args.has("ref")) args.optString("ref") else null
+                JSONObject().put("done", screen().typeText(ref, args.optString("text", "")))
+            }
+
+            "ui.open" -> {
+                val wanted = require(args, "app")
+                val pkg = resolvePackage(wanted)
+                Policy.assertPackageAllowed(pkg)
+                val intent = context.packageManager.getLaunchIntentForPackage(pkg)
+                    ?: throw CommandException("مفيش برنامج بالاسم ده: $wanted")
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+                JSONObject().put("opened", pkg)
+            }
+
+            "ui.back" -> JSONObject().put("done", screen().globalAction("back"))
+
+            "ui.home" -> JSONObject().put("done", screen().globalAction("home"))
+
+            "screen.text" -> JSONObject().put("text", screen().textOfScreen())
+
+            "say" -> {
+                val text = args.optString("text", "")
+                if (text.isEmpty()) throw CommandException("missing argument 'text'")
+                OverlayBridge.showReply(text)
+                Speaker.init(context)
+                // The user's own switch decides, unless the command asks to speak anyway.
+                Speaker.speak(text, force = args.optBoolean("speak", false))
+                JSONObject().put("said", text)
+            }
+
+            // A voice clip sent in pieces from the other side. The last piece
+            // answers only after it has been heard.
+            "say.audio" -> {
+                val id = require(args, "id")
+                val index = args.optInt("index", 0)
+                val total = args.optInt("total", 1)
+                val data = require(args, "data")
+                val played = AudioPlayer.receive(context, id, index, total, data)
+                if (played == null) {
+                    JSONObject().put("ok", true).put("received", index + 1).put("of", total)
+                } else {
+                    JSONObject()
+                        .put("ok", true)
+                        .put("played", true)
+                        .put("ms", played.ms)
+                        .put("bytes", played.bytes)
+                }
+            }
+
+            "say.audio.cancel" -> {
+                AudioPlayer.cleanup(args.optString("id", ""))
+                JSONObject().put("ok", true)
+            }
+
             "app.open" -> {
                 val pkg = require(args, "package")
                 Policy.assertPackageAllowed(pkg)
@@ -107,7 +181,7 @@ class CommandRouter(private val context: Context) {
 
             "app.list" -> listApps(args.optString("query", ""))
 
-            "notify.list" -> {
+            "notif.list", "notify.list" -> {
                 val relay = NotificationRelayService.instance
                     ?: throw CommandException("الوصول للإشعارات مش مفعّل — افتح البرنامج ونفّذ خطوة ٣")
                 JSONObject().put(
@@ -147,6 +221,20 @@ class CommandRouter(private val context: Context) {
 
             else -> throw CommandException("unknown command '$cmd'")
         }
+    }
+
+    /** Accepts a package name or an app label the user would say out loud. */
+    private fun resolvePackage(wanted: String): String {
+        if (wanted.contains(".")) return wanted
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val needle = wanted.lowercase()
+        for (info in context.packageManager.queryIntentActivities(intent, 0)) {
+            val label = info.loadLabel(context.packageManager)?.toString() ?: ""
+            if (label.lowercase().contains(needle)) {
+                return info.activityInfo?.packageName ?: continue
+            }
+        }
+        throw CommandException("مفيش برنامج اسمه '$wanted'")
     }
 
     private fun listApps(query: String): JSONObject {
@@ -198,6 +286,15 @@ class CommandRouter(private val context: Context) {
         "app.list" -> "بجيب قايمة البرامج"
         "notify.list" -> "بقرا الإشعارات"
         "notify.dismiss" -> "بقفل إشعار"
+        "ui.tap" -> "بدوس على " + (args.optString("text", "").ifEmpty { "الشاشة" })
+        "ui.type" -> "بكتب"
+        "ui.open" -> "بفتح " + args.optString("app", "")
+        "ui.back" -> "برجع"
+        "ui.home" -> "بروح للشاشة الرئيسية"
+        "screen.text" -> "بقرا نص الشاشة"
+        "say" -> "برد صوتي (TTS)"
+        "say.audio" -> "بشغّل رسالة صوتية"
+        "say.audio.cancel" -> "بألغي الرسالة الصوتية"
         "dial" -> "بفتح لوحة الاتصال"
         "sms.compose" -> "بجهز رسالة"
         "stop" -> "إيقاف"

@@ -45,4 +45,32 @@
     <string name="btn_copy_code">نسخ كود الاقتران</string>
     <string name="btn_share_code">مشاركة الكود</string>
     <string name="copied">اتنسخ</string>
+
+    <string name="bubble_letter">ك</string>
+    <string name="bubble_desc">أزرار إنستنكت العايمة</string>
+    <string name="panel_title">إنستنكت</string>
+    <string name="panel_hint">اكتب أو اتكلم…</string>
+    <string name="panel_mic">ميك</string>
+    <string name="panel_send">إرسال</string>
+    <string name="panel_close">قفل</string>
+    <string name="panel_tts">رد صوتي</string>
+    <string name="panel_ready">جاهز — قول أو اكتب اللي عايزه</string>
+    <string name="panel_offline">القناة مش متصلة — افتح البرنامج وشغّلها</string>
+    <string name="panel_stopped">البرنامج متوقف — الإيقاف الفوري شغال</string>
+    <string name="panel_sent">اتبعت:</string>
+    <string name="panel_listening">بسمع…</string>
+    <string name="panel_not_heard">مش سامع، جرّب تاني</string>
+    <string name="panel_no_speech">مفيش خدمة تحويل كلام على الجهاز</string>
+    <string name="panel_need_mic">محتاج إذن الميكروفون من البرنامج</string>
+    <string name="overlay_channel">الأزرار العايمة</string>
+    <string name="overlay_title">إنستنكت — الأزرار العايمة شغالة</string>
+    <string name="overlay_text">دوس على الدايرة أو من البلاطة</string>
+    <string name="overlay_hide">إخفاء</string>
+    <string name="overlay_needs_permission">لازم تسمح بالرسم فوق التطبيقات من الإعدادات</string>
+    <string name="tile_label">إنستنكت</string>
+    <string name="step5_title">٥) السماح بالرسم فوق التطبيقات</string>
+    <string name="step5_help">عشان الدايرة العايمة تظهر فوق أي برنامج.</string>
+    <string name="step5_button">افتح إذن الرسم فوق التطبيقات</string>
+    <string name="btn_overlay_on">تشغيل الدايرة العايمة</string>
+    <string name="btn_overlay_off">إخفاء الدايرة العايمة</string>
 </resources>

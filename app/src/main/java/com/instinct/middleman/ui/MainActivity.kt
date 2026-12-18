@@ -24,6 +24,8 @@ import com.instinct.middleman.bridge.Pairing
 import com.instinct.middleman.core.Arm
 import com.instinct.middleman.core.State
 import com.instinct.middleman.notify.NotificationRelayService
+import com.instinct.middleman.overlay.OverlayBridge
+import com.instinct.middleman.overlay.OverlayService
 import com.instinct.middleman.relay.RelayConfig
 
 /**
@@ -39,10 +41,17 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        val wanted = mutableListOf<String>()
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
+            wanted.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            wanted.add(Manifest.permission.RECORD_AUDIO)
+        }
+        if (wanted.isNotEmpty()) {
+            requestPermissions(wanted.toTypedArray(), REQ_NOTIFICATIONS)
         }
 
         findViewById<EditText>(R.id.relayUrl).setText(RelayConfig.url(this))
@@ -62,6 +71,17 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.btnShareCode).setOnClickListener { shareCode() }
 
         findViewById<Button>(R.id.btnStep1).setOnClickListener { openAppInfo() }
+        findViewById<Button>(R.id.btnStep5).setOnClickListener { openOverlaySettings() }
+        findViewById<Button>(R.id.btnOverlay).setOnClickListener {
+            if (OverlayBridge.isShowing()) {
+                startService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_HIDE))
+                Toast.makeText(this, "اتخفت", Toast.LENGTH_SHORT).show()
+            } else {
+                OverlayService.start(this, showPanel = false)
+                Toast.makeText(this, "شغالة — هتلاقي الدايرة على الشمال", Toast.LENGTH_SHORT).show()
+            }
+            render()
+        }
         findViewById<Button>(R.id.btnStep2).setOnClickListener {
             runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                 .onFailure { toastSettings() }
@@ -130,6 +150,9 @@ class MainActivity : Activity() {
         markStep(R.id.step2State, R.string.step2_title, accessibility)
         markStep(R.id.step3State, R.string.step3_title, notifications)
         markStep(R.id.step4State, R.string.step4_title, assistant)
+        markStep(R.id.step5State, R.string.step5_title, android.provider.Settings.canDrawOverlays(this))
+        findViewById<Button>(R.id.btnOverlay).text =
+            if (OverlayBridge.isShowing()) getString(R.string.btn_overlay_off) else getString(R.string.btn_overlay_on)
 
         val config = RelayConfig.load(this)
         findViewById<TextView>(R.id.addrText).text = when {
@@ -173,6 +196,14 @@ class MainActivity : Activity() {
         }
         runCatching { startActivity(Intent.createChooser(send, getString(R.string.btn_share_code))) }
             .onFailure { Toast.makeText(this, "مفيش تطبيق يبعت الرسالة", Toast.LENGTH_SHORT).show() }
+    }
+
+    private fun openOverlaySettings() {
+        val intent = Intent(
+            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            Uri.parse("package:$packageName")
+        )
+        runCatching { startActivity(intent) }.onFailure { toastSettings() }
     }
 
     private fun openAppInfo() {

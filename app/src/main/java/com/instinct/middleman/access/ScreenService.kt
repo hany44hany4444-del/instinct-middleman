@@ -233,6 +233,76 @@ class ScreenService : AccessibilityService() {
         return performGlobalAction(action)
     }
 
+    /** Plain text of what is on screen right now, for text-level commands. */
+    @Synchronized
+    fun textOfScreen(): String {
+        val root = rootInActiveWindow ?: throw CommandException("no active window")
+        val out = StringBuilder()
+        collectText(root, out, 0)
+        return out.toString().take(4000)
+    }
+
+    private fun collectText(node: AccessibilityNodeInfo, out: StringBuilder, depth: Int) {
+        if (depth > 30 || out.length > 4000) return
+        val text = if (node.isPassword) "" else (node.text?.toString() ?: "")
+        val desc = node.contentDescription?.toString() ?: ""
+        for (value in listOf(text, desc)) {
+            if (value.isNotBlank() && !out.contains(value)) {
+                out.append(value).append('\n')
+            }
+        }
+        for (i in 0 until node.childCount) {
+            val child = runCatching { node.getChild(i) }.getOrNull() ?: continue
+            collectText(child, out, depth + 1)
+        }
+    }
+
+    /** Tap the first thing on screen whose text or description contains [needle]. */
+    @Synchronized
+    fun tapByText(needle: String): Boolean {
+        val root = rootInActiveWindow ?: throw CommandException("no active window")
+        val target = findByText(root, needle.lowercase(), 0) ?: return false
+        var current: AccessibilityNodeInfo? = target
+        var guard = 0
+        while (current != null && guard < 8) {
+            if (current.isClickable && current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+            current = current.parent
+            guard++
+        }
+        val rect = Rect()
+        target.getBoundsInScreen(rect)
+        return if (rect.width() > 0 && rect.height() > 0) {
+            tap(rect.centerX().toFloat(), rect.centerY().toFloat(), 60L)
+        } else {
+            false
+        }
+    }
+
+    private fun findByText(node: AccessibilityNodeInfo, needle: String, depth: Int): AccessibilityNodeInfo? {
+        if (depth > 30) return null
+        val text = node.text?.toString()?.lowercase() ?: ""
+        val desc = node.contentDescription?.toString()?.lowercase() ?: ""
+        if (text.contains(needle) || desc.contains(needle)) return node
+        for (i in 0 until node.childCount) {
+            val child = runCatching { node.getChild(i) }.getOrNull() ?: continue
+            findByText(child, needle, depth + 1)?.let { return it }
+        }
+        return null
+    }
+
+    /** Type into a given field, or into whatever has the input focus. */
+    @Synchronized
+    fun typeText(ref: String?, text: String): Boolean {
+        if (ref != null) return setTextNode(ref, text)
+        val focused = findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            ?: rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            ?: throw CommandException("مفيش خانة مفتوحة للكتابة")
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        }
+        return focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+    }
+
     fun screenSize(): IntArray {
         val metrics = resources.displayMetrics
         return intArrayOf(metrics.widthPixels, metrics.heightPixels)

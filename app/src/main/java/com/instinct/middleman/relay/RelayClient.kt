@@ -53,6 +53,20 @@ class RelayClient(
         workers.shutdownNow()
     }
 
+    /** Send what the user said in the panel upstream, encrypted like everything else. */
+    fun chat(text: String): Boolean {
+        val ws = socket ?: return false
+        val payload = JSONObject()
+            .put("event", "chat")
+            .put("id", java.util.UUID.randomUUID().toString().take(12))
+            .put("ts", System.currentTimeMillis())
+            .put("text", text)
+        return runCatching {
+            ws.send(Box.seal(key, payload.toString(), aad))
+            true
+        }.getOrDefault(false)
+    }
+
     /** Push an event to the paired client, only if it asked for events. */
     fun event(payload: JSONObject) {
         if (!subscribed) return

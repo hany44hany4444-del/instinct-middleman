@@ -165,6 +165,12 @@ class BridgeService : Service() {
             context.stopService(Intent(context, BridgeService::class.java))
         }
 
+        /** Called by the floating panel: what the user said, on its way to the agent. */
+        fun sendChat(text: String): Boolean {
+            if (!State.armed) return false
+            return runCatching { instance?.client?.chat(text) ?: false }.getOrDefault(false)
+        }
+
         /** Used by the notification relay to push events to the paired client. */
         fun broadcastEvent(event: JSONObject) {
             runCatching { instance?.client?.event(event) }

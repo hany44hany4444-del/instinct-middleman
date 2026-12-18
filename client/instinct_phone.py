@@ -242,12 +242,68 @@ def drain(ws, key, aad, seconds):
     return found
 
 
+def send_audio(ws, key, room, path, chunk=16384, timeout=60.0, verbose=True):
+    """Play a voice file on the phone: one say.audio command per chunk.
+
+    The last chunk answers only after the clip has been heard, so its answer is
+    the proof it played. The phone keeps nothing afterwards.
+    """
+    raw = open(path, "rb").read()
+    if not raw:
+        print("empty audio file", file=sys.stderr)
+        return 3
+    total = (len(raw) + chunk - 1) // chunk
+    clip = uuid.uuid4().hex[:10]
+    for index in range(total):
+        piece = raw[index * chunk:(index + 1) * chunk]
+        request_id = uuid.uuid4().hex[:12]
+        request = {
+            "id": request_id,
+            "ts": int(time.time() * 1000),
+            "cmd": "say.audio",
+            "args": {
+                "id": clip,
+                "index": index,
+                "total": total,
+                "data": _b64e(piece),
+            },
+        }
+        ws.send_text(seal(key, request, room))
+        wait = timeout if index == total - 1 else 15.0
+        deadline = time.time() + wait
+        answer = None
+        while time.time() < deadline:
+            frame = ws.recv_text(max(0.2, deadline - time.time()))
+            if frame is None:
+                break
+            try:
+                message = open_frame(key, frame, room)
+            except Exception:
+                continue
+            if message.get("id") != request_id:
+                continue
+            answer = message
+            break
+        if answer is None:
+            print("no answer for chunk %d/%d" % (index + 1, total), file=sys.stderr)
+            return 3
+        if not answer.get("ok"):
+            print("chunk %d/%d refused: %s" % (index + 1, total, answer.get("error")),
+                  file=sys.stderr)
+            return 1
+        if verbose and index < total - 1 and (index + 1) % 10 == 0:
+            print("sent %d/%d" % (index + 1, total), file=sys.stderr)
+    print(json.dumps(answer, ensure_ascii=False, indent=2))
+    return 0
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description="send one command to the phone through the relay")
     parser.add_argument("--relay", required=True, help="wss://host (the deployed worker)")
     parser.add_argument("--secret", default=os.environ.get("INSTINCT_PHONE_SECRET"),
                         help="pairing code from the phone screen (or INSTINCT_PHONE_SECRET)")
     parser.add_argument("--cmd", help="command, e.g. screen.dump")
+    parser.add_argument("--audio", help="play this audio file (ogg/opus or wav) on the phone")
     parser.add_argument("--args", default="{}", help="JSON object of arguments")
     parser.add_argument("--timeout", type=float, default=60.0, help="seconds to wait for the answer")
     parser.add_argument("--wait", action="store_true", help="only print held answers, send nothing")
@@ -259,7 +315,7 @@ def main(argv):
     if not args.secret:
         print("missing --secret (the pairing code shown on the phone)", file=sys.stderr)
         return 3
-    if not args.cmd and not args.wait:
+    if not args.cmd and not args.wait and not args.audio:
         print("missing --cmd", file=sys.stderr)
         return 3
 
@@ -299,6 +355,8 @@ def main(argv):
         held = drain(ws, key, room, 1.5)
         if args.wait:
             return 0
+        if args.audio:
+            return send_audio(ws, key, room, args.audio, timeout=args.timeout)
         if args.id:
             for message in held:
                 if message.get("id") == args.id:

@@ -101,6 +101,27 @@ closes the connection and retries with backoff (2s doubling to 60s).
 | `dial` | `number` | `{dialed}` — opens the dialer, does not place the call |
 | `sms.compose` | `to`, `text` | `{composed}` — opens the message, does not send |
 | `stop` | – | `{stopping:true}` — turns the kill switch on |
+| `ui.tap` | `text` or `x`,`y`,`durationMs` | `{done}` — taps a control by its visible label, else by point |
+| `ui.type` | `text`, `ref?` | `{done}` — types into the focused field, or into `ref` |
+| `ui.open` | `app` | `{opened}` — opens an app by label or package |
+| `ui.back` | – | `{done}` |
+| `ui.home` | – | `{done}` |
+| `screen.text` | – | `{text}` — every visible label and field, one string |
+| `notif.list` | `sinceMs`, `limit` | alias of `notify.list` |
+| `say` | `text`, `speak?` | `{said}` — shows the reply in the floating panel; speaks it only if the user's voice switch is on or `speak` is true (local TTS, off by default) |
+| `say.audio` | `id`, `index`, `total`, `data` (base64) | `{ok, received, of}` per chunk; the last one answers `{ok, played, ms, bytes}` after playback |
+| `say.audio.cancel` | `id` | `{ok}` — drops a half-sent clip |
+
+### Voice clips
+
+`say.audio` sends a file in pieces so it fits in a frame: pick an `id`, send
+`index` 0..`total`-1 with 16 KB of raw bytes per chunk (base64 in `data`), fresh
+`id`/`ts` per command. The phone appends the pieces to a temp file, plays it once
+on the speaker when the last piece lands, ducks other audio for the duration, and
+deletes the file. Limit is 8 MB per clip. Nothing is kept: there is no history of
+what was played.
+
+`client/instinct_phone.py --audio note.ogg` does the chunking for you.
 
 Node references (`n12`) are valid until the next `screen.dump`.
 
