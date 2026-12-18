@@ -73,4 +73,9 @@
     <string name="step5_button">افتح إذن الرسم فوق التطبيقات</string>
     <string name="btn_overlay_on">تشغيل الدايرة العايمة</string>
     <string name="btn_overlay_off">إخفاء الدايرة العايمة</string>
+    <string name="warn_service_down">تحذير: خدمة القناة مش شغالة — مش هيوصلك أي أمر دلوقتي.</string>
+    <string name="btn_warn_start">شغّلها حالًا</string>
+    <string name="step6_title">٦) استثناء البرنامج من توفير البطارية</string>
+    <string name="step6_help">من غيره أندرويد بيقفل الشبكة والتطبيق في الخلفية بعد شوية، والقناة بتقع.</string>
+    <string name="step6_button">افتح استثناء البطارية</string>
 </resources>

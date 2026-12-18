@@ -30,6 +30,18 @@
             android:textSize="15sp" />
 
         <TextView
+            android:id="@+id/warnText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="#7A1B1B"
+            android:padding="12dp"
+            android:text="@string/warn_service_down"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <TextView
             android:id="@+id/statusText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -150,6 +162,26 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/btn_overlay_on" />
+
+        <TextView
+            android:id="@+id/step6State"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/step6_help"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/btnStep6"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/step6_button" />
 
         <TextView
             android:layout_width="match_parent"

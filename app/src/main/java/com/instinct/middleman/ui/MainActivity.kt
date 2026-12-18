@@ -72,6 +72,11 @@ class MainActivity : Activity() {
 
         findViewById<Button>(R.id.btnStep1).setOnClickListener { openAppInfo() }
         findViewById<Button>(R.id.btnStep5).setOnClickListener { openOverlaySettings() }
+        findViewById<Button>(R.id.btnStep6).setOnClickListener { askBatteryExemption() }
+        findViewById<TextView>(R.id.warnText).setOnClickListener {
+            BridgeService.start(this)
+            render()
+        }
         findViewById<Button>(R.id.btnOverlay).setOnClickListener {
             if (OverlayBridge.isShowing()) {
                 startService(Intent(this, OverlayService::class.java).setAction(OverlayService.ACTION_HIDE))
@@ -151,6 +156,10 @@ class MainActivity : Activity() {
         markStep(R.id.step3State, R.string.step3_title, notifications)
         markStep(R.id.step4State, R.string.step4_title, assistant)
         markStep(R.id.step5State, R.string.step5_title, android.provider.Settings.canDrawOverlays(this))
+        markStep(R.id.step6State, R.string.step6_title, batteryUnrestricted())
+        findViewById<TextView>(R.id.warnText).visibility =
+            if (State.armed && !BridgeService.isRunning) android.view.View.VISIBLE
+            else android.view.View.GONE
         findViewById<Button>(R.id.btnOverlay).text =
             if (OverlayBridge.isShowing()) getString(R.string.btn_overlay_off) else getString(R.string.btn_overlay_on)
 
@@ -196,6 +205,22 @@ class MainActivity : Activity() {
         }
         runCatching { startActivity(Intent.createChooser(send, getString(R.string.btn_share_code))) }
             .onFailure { Toast.makeText(this, "مفيش تطبيق يبعت الرسالة", Toast.LENGTH_SHORT).show() }
+    }
+
+    private fun batteryUnrestricted(): Boolean {
+        val pm = getSystemService(android.os.PowerManager::class.java) ?: return true
+        return pm.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    private fun askBatteryExemption() {
+        val direct = Intent(
+            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+            Uri.parse("package:$packageName")
+        )
+        runCatching { startActivity(direct) }.onFailure {
+            runCatching { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+                .onFailure { toastSettings() }
+        }
     }
 
     private fun openOverlaySettings() {

@@ -101,3 +101,34 @@ apksigner verify              → v1 + v2 + v3 صحيحة، نفس الشهاد�
 - إن `SpeechRecognizer` بيرجّع نص عربي مصري مفهوم (الجهاز لازم يكون فيه خدمة تحويل كلام، و`queries` في المانيفست بتخلي النظام يلاقيها).
 - إن `say.audio` بيشتغل مع opus/ogg بالتحديد، وإن `AudioFocus` بيخفّض الموسيقى على أندرويد ١٣.
 - البلاطة: لازم تظهر في شريط الإعدادات السريع بعد ما تتضاف يدويًا من زرار التعديل.
+
+---
+
+# نسخة 0.6.0 — القناة تقوم لوحدها
+
+## اللي اتضاف
+
+| # | الحاجة | الملف | التفاصيل |
+|---|---|---|---|
+| ١ | رجوع بعد إعادة التشغيل وبعد التحديث | `core/BootReceiver.kt` | `BOOT_COMPLETED` + `QUICKBOOT_POWERON` + `MY_PACKAGE_REPLACED` → `BridgeService.resume()`، **بس لو المستخدم سايب القناة مسلّحة** (`Arm.load`)؛ الإيقاف الفوري بيفضل غالب |
+| ٢ | الدايرة العايمة ترجع كمان | `overlay/OverlayService.kt` | بيتحفظ اختيار المستخدم (`wanted`)، والبوت بيشغّلها لو الإذن موجود |
+| ٣ | إعادة محاولة أسّية | `relay/RelayClient.kt` | ٢ث → ×٢ لحد ١٨٠ث، مع jitter ±٢٠٪، وترجع ٢ث أول ما تتصل |
+| ٤ | نبضة كل ٣ دقايق | `relay/RelayClient.kt` + `relay/WebSocketClient.kt` | إطار `PING` قياسي (مش أمر للطرف التاني) عشان الشبكة والوسيط ميقفلوش السوكت وهو ساكت |
+| ٥ | wake lock خفيف | `bridge/BridgeService.kt` | `PARTIAL_WAKE_LOCK` بيتاخد مع تشغيل القناة وبيتساب أول ما تتوقف أو الخدمة تتقفل |
+| ٦ | استثناء البطارية | `ui/MainActivity.kt` + `activity_main.xml` | خطوة ٦ في الشاشة: زرار `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`، وحالتها بتتعلّم من `isIgnoringBatteryOptimizations` |
+| ٧ | تحذير في الشاشة | `activity_main.xml` (`warnText`) | شريط أحمر بيظهر لما تكون القناة مسلّحة والخدمة مش شغالة، والدوس عليه بيشغّلها |
+
+## التحقق
+
+```
+gradle assembleRelease   → BUILD SUCCESSFUL
+gradle lint              → 0 أخطاء (18 تحذير تجميلي)
+aapt2 dump badging       → versionCode 10، versionName 0.6.0
+apksigner verify         → v1 + v2 + v3، نفس الشهادة 19fd550b…
+```
+
+## اللي مااتحققش منه (محتاج جهاز)
+
+- إن ColorOS بتسمح للـ`BOOT_COMPLETED` تشغّل الخدمة فعلًا (بعض إصدارات Oppo بتأجلها لحد ما المستخدم يفتح البرنامج مرة).
+- إن استثناء البطارية بيمنع قطع السوكت في وضع Doze على أندرويد ١٣.
+- استهلاك البطارية الحقيقي مع الـwake lock على مدار يوم.

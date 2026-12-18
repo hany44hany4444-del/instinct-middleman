@@ -53,6 +53,7 @@ class OverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_WANTED, true).apply()
         windowManager = getSystemService(WindowManager::class.java)
         OverlayBridge.host = this
         Speaker.init(this)
@@ -65,6 +66,7 @@ class OverlayService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_HIDE -> {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_WANTED, false).apply()
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -337,10 +339,16 @@ class OverlayService : Service() {
     }
 
     companion object {
+        private const val PREFS = "overlay"
+        private const val KEY_WANTED = "wanted"
         const val CHANNEL = "overlay"
         const val NOTIFICATION_ID = 4712
         const val ACTION_SHOW_PANEL = "com.instinct.middleman.action.SHOW_PANEL"
         const val ACTION_HIDE = "com.instinct.middleman.action.HIDE_OVERLAY"
+
+        /** Did the user leave the bubble on? Boot uses this, nothing else. */
+        fun isWanted(context: Context): Boolean =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_WANTED, false)
 
         fun start(context: Context, showPanel: Boolean) {
             val intent = Intent(context, OverlayService::class.java).apply {

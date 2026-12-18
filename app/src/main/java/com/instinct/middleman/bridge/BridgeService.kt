@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import com.instinct.middleman.MiddlemanApp
 import com.instinct.middleman.R
 import com.instinct.middleman.command.CommandRouter
@@ -26,6 +27,9 @@ import org.json.JSONObject
 class BridgeService : Service() {
 
     private var client: RelayClient? = null
+
+    /** Kept only while the channel is up, and released the moment it is stopped. */
+    private var wakeLock: PowerManager.WakeLock? = null
 
     private val stateListener: () -> Unit = {
         runCatching { publishNotification() }
@@ -70,6 +74,8 @@ class BridgeService : Service() {
             startForeground(NOTIFICATION_ID, notification)
         }
 
+        holdWakeLock()
+
         val config = RelayConfig.load(this)
         if (config == null) {
             State.currentCommand = "محتاج عنوان الوسيط في الشاشة الرئيسية"
@@ -84,7 +90,22 @@ class BridgeService : Service() {
         State.changed()
     }
 
+    private fun holdWakeLock() {
+        if (wakeLock?.isHeld == true) return
+        val pm = getSystemService(PowerManager::class.java) ?: return
+        val lock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "instinct:bridge")
+        lock.setReferenceCounted(false)
+        runCatching { lock.acquire() }
+        wakeLock = lock
+    }
+
+    private fun releaseWakeLock() {
+        runCatching { wakeLock?.release() }
+        wakeLock = null
+    }
+
     private fun shutdown() {
+        releaseWakeLock()
         Arm.save(this, false)
         client?.stop()
         client = null
@@ -96,6 +117,7 @@ class BridgeService : Service() {
     }
 
     override fun onDestroy() {
+        releaseWakeLock()
         State.forget(stateListener)
         runCatching { client?.stop() }
         client = null
@@ -158,6 +180,13 @@ class BridgeService : Service() {
         fun start(context: Context) {
             val intent = Intent(context, BridgeService::class.java).setAction(ACTION_START)
             context.startForegroundService(intent)
+        }
+
+        /** Comes back after a reboot or an update, without re-arming anything. */
+        fun resume(context: Context) {
+            val intent = Intent(context, BridgeService::class.java)
+            runCatching { context.startForegroundService(intent) }
+                .onFailure { runCatching { context.startService(intent) } }
         }
 
         fun stop(context: Context) {

@@ -154,6 +154,13 @@ class WebSocketClient(
         }
     }
 
+    /** Keeps NAT and the relay awake without sending anything the peer must answer. */
+    fun ping() {
+        val out = output ?: return
+        val task = writer.submit { synchronized(writeLock) { writeFrame(out, OP_PING, ByteArray(0)) } }
+        runCatching { task.get(WRITE_TIMEOUT_MS, TimeUnit.MILLISECONDS) }
+    }
+
     fun close() {
         if (closed) return
         closed = true

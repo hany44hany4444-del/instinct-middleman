@@ -35,6 +35,9 @@ class RelayClient(
 
     private var badFrames = 0
 
+    @Volatile
+    private var beat: Thread? = null
+
     fun start() {
         if (running) return
         running = true
@@ -75,6 +78,8 @@ class RelayClient(
     }
 
     private fun loop() {
+        // Retries double up to three minutes: a phone that is offline or asleep
+        // should not wake up every two seconds to find out it is still offline.
         var backoff = 2_000L
         while (running) {
             val closed = CountDownLatch(1)
@@ -83,10 +88,12 @@ class RelayClient(
                 socket = ws
                 ws.connect()
                 backoff = 2_000L
+                startHeartbeat()
                 closed.await()
             } catch (t: Throwable) {
                 if (running) Log.w(TAG, "relay connect failed: ${t.message}")
             } finally {
+                stopHeartbeat()
                 runCatching { socket?.close() }
                 socket = null
                 subscribed = false
@@ -94,13 +101,39 @@ class RelayClient(
                 State.changed()
             }
             if (!running) break
+            // A little jitter so a relay restart does not get every phone at once.
+            val wait = (backoff * (0.8 + Math.random() * 0.4)).toLong()
             try {
-                Thread.sleep(backoff)
+                Thread.sleep(wait)
             } catch (e: InterruptedException) {
                 break
             }
-            backoff = (backoff * 2).coerceAtMost(60_000L)
+            backoff = (backoff * 2).coerceAtMost(MAX_BACKOFF_MS)
         }
+    }
+
+    /** A ping every three minutes keeps the socket from being dropped as idle. */
+    private fun startHeartbeat() {
+        stopHeartbeat()
+        val t = Thread({
+            while (running && State.connected) {
+                try {
+                    Thread.sleep(HEARTBEAT_MS)
+                } catch (e: InterruptedException) {
+                    break
+                }
+                if (!running || !State.connected) break
+                runCatching { socket?.ping() }
+            }
+        }, "relay-heartbeat")
+        t.isDaemon = true
+        t.start()
+        beat = t
+    }
+
+    private fun stopHeartbeat() {
+        beat?.interrupt()
+        beat = null
     }
 
     private fun listener(closed: CountDownLatch) = object : WebSocketClient.Listener {
@@ -198,6 +231,8 @@ class RelayClient(
 
     companion object {
         private const val TAG = "RelayClient"
+        private const val MAX_BACKOFF_MS = 180_000L
+        private const val HEARTBEAT_MS = 180_000L
         private const val PROTOCOL_VERSION = 2
         private const val MAX_BAD_FRAMES = 5
         private const val MAX_COMMAND_AGE_MS = 120_000L
