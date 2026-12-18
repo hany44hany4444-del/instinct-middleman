@@ -38,4 +38,11 @@
     <string name="banner_all_ready">كل الصلاحيات جاهزة ✅</string>
     <string name="banner_missing_prefix">ناقص: </string>
     <string name="banner_stopped">البرنامج متوقف — اضغط «تشغيل القناة»</string>
+
+    <string name="code_salt_prefix">الملح: </string>
+    <string name="code_secret_prefix">السر: </string>
+    <string name="code_help">الكود اللي بيتحط في الأداة على الكمبيوتر هو السطرين مع بعض: الملح.السر</string>
+    <string name="btn_copy_code">نسخ كود الاقتران</string>
+    <string name="btn_share_code">مشاركة الكود</string>
+    <string name="copied">اتنسخ</string>
 </resources>

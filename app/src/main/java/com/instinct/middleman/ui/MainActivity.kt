@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.Activity
 import android.app.NotificationManager
 import android.app.role.RoleManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -55,6 +57,9 @@ class MainActivity : Activity() {
             Toast.makeText(this, "اتحفظ", Toast.LENGTH_SHORT).show()
             render()
         }
+
+        findViewById<Button>(R.id.btnCopyCode).setOnClickListener { copyCode() }
+        findViewById<Button>(R.id.btnShareCode).setOnClickListener { shareCode() }
 
         findViewById<Button>(R.id.btnStep1).setOnClickListener { openAppInfo() }
         findViewById<Button>(R.id.btnStep2).setOnClickListener {
@@ -134,7 +139,12 @@ class MainActivity : Activity() {
         }
         findViewById<TextView>(R.id.roomText).text =
             if (config == null) "غرفة الجهاز: —" else "غرفة الجهاز: " + config.roomId
-        findViewById<TextView>(R.id.tokenText).text = "كود الاقتران: " + Pairing.code(this)
+        val code = Pairing.code(this)
+        val parts = code.split(".", limit = 2)
+        findViewById<TextView>(R.id.codeSaltText).text =
+            getString(R.string.code_salt_prefix) + parts.getOrElse(0) { code }
+        findViewById<TextView>(R.id.codeSecretText).text =
+            getString(R.string.code_secret_prefix) + parts.getOrElse(1) { "" }
         findViewById<TextView>(R.id.lastCmdText).text =
             if (State.currentCommand.isEmpty()) "آخر أمر: —" else "آخر أمر: " + State.currentCommand
     }
@@ -142,6 +152,27 @@ class MainActivity : Activity() {
     private fun markStep(viewId: Int, titleId: Int, done: Boolean) {
         val state = if (done) getString(R.string.state_on) else getString(R.string.state_off)
         findViewById<TextView>(viewId).text = getString(titleId) + " — " + state
+    }
+
+    private fun copyCode() {
+        val code = Pairing.code(this)
+        val clipboard = getSystemService(ClipboardManager::class.java)
+        if (clipboard == null) {
+            Toast.makeText(this, "مش قادر أفتح الحافظة", Toast.LENGTH_SHORT).show()
+            return
+        }
+        clipboard.setPrimaryClip(ClipData.newPlainText("instinct pairing code", code))
+        Toast.makeText(this, getString(R.string.copied), Toast.LENGTH_SHORT).show()
+    }
+
+    private fun shareCode() {
+        val code = Pairing.code(this)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, "كود اقتران إنستنكت مساعد:\n" + code)
+        }
+        runCatching { startActivity(Intent.createChooser(send, getString(R.string.btn_share_code))) }
+            .onFailure { Toast.makeText(this, "مفيش تطبيق يبعت الرسالة", Toast.LENGTH_SHORT).show() }
     }
 
     private fun openAppInfo() {
