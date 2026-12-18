@@ -1,2 +1,98 @@
-# instinct-middleman
-Instinct middleman assistant for Android - release downloads
+# إنستنكت مساعد — برنامج وسيط على التليفون
+
+برنامج أندرويد بيتسجل «مساعد الجهاز» الافتراضي، بيفتح بالدوسة الطويلة على زور الهوم،
+وبيدي المساعد المرتبط (إنستنكت) إنه يقرا الشاشة والإشعارات وينفذ أوامر على التليفون.
+
+- **الإصدار:** 0.2.0 (كود للمراجعة، مش نسخة موزّعة)
+- **الحد الأدنى:** أندرويد ٨ (API 26) — الهدف الأساسي أندرويد ١٣ (API 33/34)
+- **التبعيات:** صفر. مكتبات أندرويد الرسمية فقط، والبناء بـGradle المجاني.
+- **مفيش:** تصوير شاشة، تسجيل صوت/فيديو، رفع بيانات لأي طرف تالت، تخزين باسوردات.
+
+## شكل القناة
+
+```
+التليفون  ──WSS صادر──▶  الوسيط (Cloudflare Worker)  ◀──WSS──  إنستنكت
+            مشفّر من الطرف للطرف بكود الاقتران
+```
+
+التليفون **مش بيسمع على أي بورت**. بيفتح اتصال خارجي بالوسيط، فالبرنامج بيشتغل على
+الداتا، ورا أي راوتر، من غير IP ثابت. الوسيط بيشوف غرفة عشوائية ونص مشفّر بس،
+ومش قادر يقرا أي أمر.
+
+## المكوّنات
+
+| الملف | وظيفته |
+|---|---|
+| `assistant/AssistantService.kt` | يتسجل «مساعد الجهاز» (VoiceInteractionService) |
+| `assistant/AssistantSession*.kt` | اللوحة اللي بتظهر عند الدوسة الطويلة |
+| `access/ScreenService.kt` | خدمة الوصول: قراءة الشاشة + الدوس + الكتابة + التمرير |
+| `notify/NotificationRelayService.kt` | قراءة الإشعارات (آخر ٣٠٠ إشعار في الذاكرة فقط) |
+| `relay/RelayClient.kt` | الاتصال الصادر بالوسيط + إعادة المحاولة + تنفيذ الأوامر |
+| `relay/WebSocketClient.kt` | عميل WebSocket مكتوب من الصفر (بدون مكتبات) |
+| `relay/RelayConfig.kt` | عنوان الوسيط + اشتقاق غرفة الجهاز |
+| `crypto/Box.kt` | AES-256-GCM + اشتقاق المفتاح والغرفة من كود الاقتران |
+| `bridge/BridgeService.kt` | القناة في المقدمة + الإشعار الدايم + زرار الإيقاف |
+| `bridge/Pairing.kt` | كود الاقتران (بيتولد على الجهاز) |
+| `command/CommandRouter.kt` | كل الأوامر الموجودة، ومفيش غيرها |
+| `core/StopReceiver.kt` | الإيقاف الفوري: يقفل القناة ويفصل خدمة الشاشة والإشعارات |
+| `core/Arm.kt` | الإيقاف بيفضل بعد إعادة تشغيل البرنامج |
+| `ui/MainActivity.kt` | شاشة التجهيز: الصلاحيات، عنوان الوسيط، كود الاقتران |
+| `relay/worker.js` | الوسيط المرجعي (Cloudflare Worker + Durable Object + طابور) |
+| `client/instinct_phone.py` | أداة سطر أوامر (Python stdlib): أمر واحد، رد واحد، وتقفل |
+| `client/aesgcm.py` | AES-256-GCM بـPython من غير أي مكتبة |
+
+## البناء
+
+```
+export JAVA_HOME=/path/to/jdk17
+export ANDROID_HOME=/path/to/android-sdk
+echo "sdk.dir=$ANDROID_HOME" > local.properties
+./gradlew assembleDebug
+```
+
+## التجهيز (مرة واحدة)
+
+1. تنشر الوسيط من فولدر `relay/` بأمر `wrangler deploy`، وتاخد العنوان
+   زي `wss://instinct-relay.<account>.workers.dev`.
+2. تثبت الـAPK وتفتحه.
+3. تحط عنوان الوسيط في الخانة وتضغط «حفظ عنوان الوسيط».
+4. «خلّيه مساعد الجهاز الافتراضي» → توافق على الطلب.
+5. «تشغيل خدمة قراءة الشاشة» ثم «تشغيل قراءة الإشعارات» من إعدادات الوصول.
+6. «تشغيل القناة» → يظهر إشعار دايم فيه زرار «إيقاف فوري».
+7. تاخد كود الاقتران وغرفة الجهاز من الشاشة وتحطهم في الطرف التاني مرة واحدة.
+
+## استخدام الأداة
+
+```
+python3 client/instinct_phone.py --relay wss://<relay> --secret <كود الاقتران> \
+    --cmd screen.current
+
+python3 client/instinct_phone.py ... --cmd screen.dump --args '{"maxDepth":8}'
+python3 client/instinct_phone.py ... --wait     # يطبع الردود المستنية بس
+```
+
+كل أمر بياخد `id` جديد. لو التليفون كان مقفول، الوسيط بيحفظ الأمر لحد ما يتصل،
+والرد بيتحفظ للطرف التاني لحد التشغيل الجاي. الأوامر الأقدم من دقيقتين بتترفض
+على التليفون (`command expired`) عشان دوسة قديمة ماتنفذش على شاشة اتغيرت.
+
+مخرجات الأداة JSON، وأكواد الخروج: 0 نجاح، 1 التليفون رد بخطأ، 2 مفيش رد في
+المدة، 3 مشكلة اتصال أو فك تشفير.
+
+خطوات النشر كاملة (بدون تنفيذ) في `docs/DEPLOY.md`.
+
+## اختبار محلي للقناة
+
+`selftest/` فيه هارنس بيتأكد من التشفير وعميل الـWebSocket من غير أندرويد:
+
+```
+kotlinc -include-runtime -d test.jar \
+  app/src/main/java/com/instinct/middleman/crypto/Box.kt \
+  app/src/main/java/com/instinct/middleman/relay/WebSocketClient.kt \
+  selftest/TestMain.kt
+python3 selftest/server.py &
+java -jar test.jar
+```
+
+وفي `selftest/` كمان اختبار كامل من غير أندرويد: `relay_sim.py` (وسيط محلي بنفس
+قواعد الطابور) + `fake_device.py` (تليفون وهمي) + الأداة الحقيقية. ده اللي بيتأكد
+إن الأمر بيتحفظ والتليفون لما يوصل بينفذه والرد بيتحفظ للطرف التاني.

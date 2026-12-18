@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Middleman" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">#0B3D2E</item>
+        <item name="android:colorPrimaryDark">#06251C</item>
+        <item name="android:colorAccent">#C9A227</item>
+        <item name="android:windowBackground">#0B1F18</item>
+        <item name="android:statusBarColor">#06251C</item>
+        <item name="android:textColorPrimary">#F2F2F2</item>
+    </style>
+</resources>

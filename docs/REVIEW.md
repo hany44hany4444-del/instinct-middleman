@@ -1,0 +1,70 @@
+# تقرير مراجعة — نسخة 0.4.0
+
+كل ملاحظات المراجعة الأمنية اتنفذت. تحت كل واحدة: مكانها وإزاي اتأكدنا منها.
+
+## الإصلاحات
+
+| # | الملاحظة | الإصلاح | التحقق |
+|---|---|---|---|
+| ١ | تحقق من اسم المضيف في TLS | `WebSocketClient.connect()`: بعد المصافحة بيتأكد من الشهادة بـ`HttpsURLConnection.getDefaultHostnameVerifier().verify(host, session)`، ولو فشلت بيقفل السوكت ويرمي استثناء | شهادة موقّعة ذاتيًا على 127.0.0.1 → `SSLHandshakeException: PKIX path building failed` (مرفوضة) |
+| ٢ | سقف لحجم الرسالة المجمّعة | `readLoop`: كل إطار أقصى 1 ميجا، ومجموع الأجزاء مقفول بنفس السقف قبل الإضافة، وأي تجاوز بيقفل الاتصال | مراجعة كود + البناء نضيف |
+| ٣ | حد لمعدل الطلبات عند الوسيط | `worker.js`: 60 إطار لكل سوكت في 10 ثواني (العدّاد في `serializeAttachment` عشان يعيش مع الـhibernation)، وتجاوزه بيقفل بـ1008. وكمان سقف 256 كيلو للإطار (1009) | مراجعة كود |
+| ٤ | توكن للغرفة مشتق من السر | `Box.authToken` = HMAC(secret,"auth")، والاتنين بيبعتوه في `?t=`. الوسيط بيثبّت أول توكن للغرفة ويرفض أي توكن تاني قبل الـupgrade | لا توكن → 403، توكن ملفّق → 403 (اختبار فعلي) |
+| ٥ | إلزام الطابع الزمني | `RelayClient.handle`: `ts` مطلوب (`missing ts`)، وأقدم من دقيقتين (`command expired`)، وأكتر من دقيقة في المستقبل (`timestamp in the future`) | اختبار فعلي: `missing ts` و`command expired` اترفضوا |
+| ٦ | مهلة كتابة على السوكت | `WebSocketClient.send`: الكتابة على ثريد واحد بمهلة 15 ثانية؛ التجاوز بيقفل السوكت ويرمي `IOException` | مراجعة كود + البناء نضيف |
+| ٧ | ملح لكل تثبيت | كود الاقتران بقى `<salt>.<secret>`: الملح 16 بايت عشوائية لكل تثبيت، والمفتاح `PBKDF2(base64(secret), salt, 100000)` | Kotlin وPython بيشتقوا نفس الغرفة ونفس المفتاح من نفس الكود، وبيقراوا رسايل بعض |
+| ٨ | منع `ws://` غير المشفّر | البرنامج بيرفض أي عنوان مش `wss://` في `RelayConfig.load` وفي الشاشة، والعميل بيرفض `ws://` إلا بـ`--allow-insecure` للتجارب المحلية | `RESULT: refused (IllegalArgumentException: plain ws:// is refused; use wss://)` + الأداة: exit 3 |
+| ٩ | مفتاح الإيقاف بيتكتب من جديد | `BridgeService.onStartCommand`: `Arm.save(true)` بقت مربوطة بـ`ACTION_START` بس (طلب المستخدم). إعادة تشغيل من النظام و`armed=false` → الخدمة بتقفل نفسها | مراجعة كود |
+| ١٠ | شيل `.pyc` من الشجرة | `__pycache__` اتشال، و`.gitignore` فيه `__pycache__/` و`*.pyc` | `ls client selftest` نضيف |
+
+## نتائج التحقق (مخرجات فعلية)
+
+```
+=== بناء وتفحص ===
+gradle clean assembleDebug   → BUILD SUCCESSFUL (JDK 17.0.21، Gradle 8.7، AGP 8.5.2، Kotlin 1.9.24، compileSdk 34)
+gradle lintDebug (abortOnError=true) → 0 أخطاء، تحذير تجميلي واحد (overdraw)
+تحذيرات Kotlin → ولا واحد
+
+=== تشفير ===
+AES-256 block (FIPS-197) → مطابق
+GCM tc13 / tc14 (NIST)   → مطابق بايت ببايت
+tamperRejected=true  wrongKeyRejected=true
+
+=== تطابق الطرفين ===
+kotlin room: aED5wpip4N8ZtaBCScoViA
+python room: aED5wpip4N8ZtaBCScoViA
+python→kotlin: {"cmd":"screen.dump"}
+kotlin→python: {'cmd': 'ping', 'from': 'kotlin'}
+
+=== القناة والطابور ===
+جهاز مقفول → الأمر اتحفظ، الأداة exit=2
+الجهاز اتصل → استلم الأمر المستني ورد
+الأداة --wait → طبعت الرد، exit=0
+أمر والتليفون متصل → رد فوري، exit=0
+أمر غلط → unknown command، exit=1
+
+=== الرفض ===
+1) لا توكن        → 403 OK
+2) توكن ملفّق     → 403 OK
+3) بدون ts        → missing ts OK
+4) أمر قديم       → command expired OK
+FAILURES: 0
+
+=== TLS ===
+wss بشهادة موقّعة ذاتيًا → SSLHandshakeException: PKIX path building failed
+ws:// بدون العلم        → IllegalArgumentException: plain ws:// is refused
+```
+
+## اللي **مااتحققش** منه (محتاج جهاز)
+
+1. الاتصال الحقيقي بـCloudflare (`wss://…workers.dev`) من التليفون.
+2. حالة الشهادة الصحيحة مع اسم مضيف غلط: الكود بيفحص الاسم، لكن إثباته محتاج شهادة
+   من CA حقيقي، فاتغطّى بمراجعة الكود + إثبات رفض الشهادة غير الموثوقة.
+3. الدوسة الطويلة على الهوم على أوبو/ColorOS.
+4. خدمة الوصول جوّه واتساب وتليجرام والرسايل على أندرويد 13.
+5. إعادة الاتصال بعد تغيير الشبكة، والإشعار الدايم مع توفير الطاقة.
+
+## اللي لسه ناقص
+
+النشر بس. `docs/DEPLOY.md` فيه الخطوات واللوج المتوقع، ومتنفذتش لحد موافقة صاحب
+الحساب.

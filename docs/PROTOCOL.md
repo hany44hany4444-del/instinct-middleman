@@ -1,0 +1,118 @@
+# Relay protocol v2
+
+The phone connects outbound to a relay and holds one WebSocket. Nothing on the
+phone listens on a port.
+
+```
+phone   ->  wss://<relay>/device/<room>?t=<token>
+brain   ->  wss://<relay>/agent/<room>?t=<token>
+```
+
+The relay pairs the two sockets in the same room and forwards opaque text
+frames. It has no key and no plaintext. It pins the first token it sees for a
+room and refuses any later connection with a different one.
+
+## Keys
+
+The pairing code is `<salt>.<secret>`, both base64url without padding. The salt
+is 16 random bytes generated per install; the secret is 32 random bytes.
+
+```
+key   = PBKDF2-SHA256(base64url(secret), salt, 100000 iterations, 32 bytes)
+room  = base64url( HMAC-SHA256(secret, "room")[0..16] )
+token = base64url( HMAC-SHA256(secret, "auth")[0..16] )
+frame = base64url( nonce[12] || AES-256-GCM(plaintext) ),  AAD = room
+```
+
+A per-install salt means two installs never share a derived key even if someone
+reuses a secret. The room id is derived, so the relay holds nothing an outsider
+could guess, and the token is a second, separately derived value that the relay
+can only compare, never compute.
+
+## Framing
+
+Every WebSocket text frame carries one base64 frame, nothing else. Plaintext is a
+JSON object:
+
+```json
+{"id":"7","ts":1797595286746,"cmd":"screen.dump","args":{}}
+{"id":"7","ok":true,"result":{...}}
+{"id":"7","ok":false,"error":"screen-reading service is off"}
+```
+
+`id` is chosen by the caller and echoed in the answer, so a caller that was away
+can match a held answer to the request it sent. `ts` is required: the send time
+in milliseconds. The phone answers `missing ts` when it is absent, refuses a
+command older than 120 seconds (`command expired`), and refuses a timestamp more
+than 60 seconds in the future. A tap queued while the phone was offline could
+otherwise hit a screen that has since changed.
+
+## Store and forward
+
+The agent side is a command-line tool, not a daemon: it connects, sends one
+command, waits, disconnects. So the relay holds frames for a peer that is not
+connected and hands them over on its next connect:
+
+- direction: whichever side is missing (phone offline, or CLI already gone)
+- limit: 50 frames per direction, one hour of age
+- order: oldest first, dropped from the front when the limit is hit
+- the relay stores ciphertext only; it cannot read or forge a held frame
+
+A run of the CLI drains held frames first, prints them, and then sends its own
+command.
+
+## Relay limits
+
+- 50 held frames per direction, one hour of age, oldest dropped first
+- 256 KB per frame, larger frames close the socket (1009)
+- 60 frames per socket per 10 seconds, beyond that the socket closes (1008)
+- a missing or wrong token answers 403 before the upgrade
+
+## Handshake
+
+The first plaintext message from each side:
+
+```json
+{"cmd":"hello","role":"device","v":2}
+```
+
+A frame that does not decrypt is dropped. After 5 undecryptable frames the phone
+closes the connection and retries with backoff (2s doubling to 60s).
+
+## Commands
+
+| cmd | args | result |
+|---|---|---|
+| `ping` | – | `{pong: ms}` |
+| `screen.dump` | `maxDepth`, `maxNodes` | node tree; `ref` per node, password fields redacted |
+| `screen.current` | – | `{package, width, height}` |
+| `screen.tap` | `x`, `y`, `durationMs` | `{done}` |
+| `screen.longPress` | `x`, `y` | `{done}` |
+| `screen.swipe` | `x1`,`y1`,`x2`,`y2`,`durationMs` | `{done}` |
+| `screen.click` | `ref` | `{done}` (climbs to a clickable parent, else taps the center) |
+| `screen.setText` | `ref`, `text` | `{done}` |
+| `screen.scroll` | `ref?`, `forward` | `{done}` |
+| `screen.wait` | `ms` (<= 10000) | `{waited}` |
+| `system.global` | `action`: back/home/recents/notifications/quick_settings | `{done}` |
+| `app.open` | `package` | `{opened}` |
+| `app.list` | `query?` | `{apps:[{label,package}],count}` |
+| `notify.list` | `sinceMs`, `limit` | `{notifications:[...]}` |
+| `notify.dismiss` | `key` | `{done}` |
+| `dial` | `number` | `{dialed}` — opens the dialer, does not place the call |
+| `sms.compose` | `to`, `text` | `{composed}` — opens the message, does not send |
+| `stop` | – | `{stopping:true}` — turns the kill switch on |
+
+Node references (`n12`) are valid until the next `screen.dump`.
+
+## Events
+
+`{"cmd":"subscribe"}` turns on push for that connection:
+
+```json
+{"event":"notification","data":{"key":"...","package":"...","title":"...","text":"...","time":1700000000000,"ongoing":false}}
+```
+
+## Deliberately absent
+
+No screenshot, screen-record, audio, clipboard, file, location or contact
+command exists. Not disabled by a flag: there is no handler.

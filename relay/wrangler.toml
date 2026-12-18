@@ -1,0 +1,12 @@
+name = "instinct-relay"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+
+# Free plan requires the SQLite-backed Durable Object class (new_sqlite_classes).
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]

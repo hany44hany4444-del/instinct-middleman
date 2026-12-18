@@ -1,0 +1,206 @@
+package com.instinct.middleman.command
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import com.instinct.middleman.access.ScreenService
+import com.instinct.middleman.bridge.BridgeService
+import com.instinct.middleman.core.Arm
+import com.instinct.middleman.core.CommandException
+import com.instinct.middleman.core.Policy
+import com.instinct.middleman.core.State
+import com.instinct.middleman.notify.NotificationRelayService
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * The complete command surface. Anything not listed here does not exist, which
+ * is why "take a screenshot" or "record audio" cannot be requested: there is no
+ * handler, no permission and no code path for them.
+ */
+class CommandRouter(private val context: Context) {
+
+    private val main = Handler(Looper.getMainLooper())
+
+    fun dispatch(cmd: String, args: JSONObject): JSONObject {
+        Policy.assertArmed()
+        State.currentCommand = describe(cmd, args)
+        State.changed()
+
+        return when (cmd) {
+            "ping" -> JSONObject().put("pong", System.currentTimeMillis())
+
+            "screen.dump" -> screen().snapshot(
+                args.optInt("maxDepth", 12),
+                args.optInt("maxNodes", 400)
+            )
+
+            "screen.current" -> {
+                val s = screen()
+                val size = s.screenSize()
+                JSONObject()
+                    .put("package", s.currentPackage())
+                    .put("width", size[0])
+                    .put("height", size[1])
+            }
+
+            "screen.tap" -> JSONObject().put(
+                "done",
+                screen().tap(
+                    args.optDouble("x", 0.0).toFloat(),
+                    args.optDouble("y", 0.0).toFloat(),
+                    args.optLong("durationMs", 60L)
+                )
+            )
+
+            "screen.longPress" -> JSONObject().put(
+                "done",
+                screen().tap(
+                    args.optDouble("x", 0.0).toFloat(),
+                    args.optDouble("y", 0.0).toFloat(),
+                    args.optLong("durationMs", 800L)
+                )
+            )
+
+            "screen.swipe" -> JSONObject().put(
+                "done",
+                screen().swipe(
+                    args.optDouble("x1", 0.0).toFloat(),
+                    args.optDouble("y1", 0.0).toFloat(),
+                    args.optDouble("x2", 0.0).toFloat(),
+                    args.optDouble("y2", 0.0).toFloat(),
+                    args.optLong("durationMs", 300L)
+                )
+            )
+
+            "screen.click" -> JSONObject().put("done", screen().clickNode(require(args, "ref")))
+
+            "screen.setText" -> JSONObject().put(
+                "done",
+                screen().setTextNode(require(args, "ref"), args.optString("text", ""))
+            )
+
+            "screen.scroll" -> {
+                val ref = if (args.has("ref")) args.optString("ref") else null
+                JSONObject().put("done", screen().scrollNode(ref, args.optBoolean("forward", true)))
+            }
+
+            "screen.wait" -> {
+                val ms = args.optLong("ms", 500L).coerceIn(0L, 10_000L)
+                Thread.sleep(ms)
+                JSONObject().put("waited", ms)
+            }
+
+            "system.global" -> JSONObject().put("done", screen().globalAction(require(args, "action")))
+
+            "app.open" -> {
+                val pkg = require(args, "package")
+                Policy.assertPackageAllowed(pkg)
+                val intent = context.packageManager.getLaunchIntentForPackage(pkg)
+                    ?: throw CommandException("no launchable app for '$pkg'")
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+                JSONObject().put("opened", pkg)
+            }
+
+            "app.list" -> listApps(args.optString("query", ""))
+
+            "notify.list" -> {
+                val relay = NotificationRelayService.instance
+                    ?: throw CommandException("notification listener is off")
+                JSONObject().put(
+                    "notifications",
+                    relay.recent(args.optLong("sinceMs", 0L), args.optInt("limit", 30))
+                )
+            }
+
+            "notify.dismiss" -> {
+                val relay = NotificationRelayService.instance
+                    ?: throw CommandException("notification listener is off")
+                JSONObject().put("done", relay.dismiss(require(args, "key")))
+            }
+
+            "dial" -> {
+                val number = phoneNumber(require(args, "number"))
+                val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+                JSONObject().put("dialed", number)
+            }
+
+            "sms.compose" -> {
+                val number = phoneNumber(require(args, "to"))
+                val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$number"))
+                intent.putExtra("sms_body", args.optString("text", ""))
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+                JSONObject().put("composed", number)
+            }
+
+            "stop" -> {
+                Arm.save(context, false)
+                main.postDelayed({ runCatching { BridgeService.stop(context) } }, 400L)
+                JSONObject().put("stopping", true)
+            }
+
+            else -> throw CommandException("unknown command '$cmd'")
+        }
+    }
+
+    private fun listApps(query: String): JSONObject {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val resolved = context.packageManager.queryIntentActivities(intent, 0)
+        val needle = query.lowercase()
+        val out = JSONArray()
+        for (info in resolved) {
+            val label = info.loadLabel(context.packageManager)?.toString() ?: ""
+            val pkg = info.activityInfo?.packageName ?: ""
+            if (pkg.isEmpty()) continue
+            if (needle.isNotEmpty() && !label.lowercase().contains(needle) && !pkg.lowercase().contains(needle)) {
+                continue
+            }
+            out.put(JSONObject().put("label", label).put("package", pkg))
+        }
+        return JSONObject().put("apps", out).put("count", out.length())
+    }
+
+    private fun phoneNumber(raw: String): String {
+        val cleaned = raw.replace(" ", "").replace("-", "")
+        if (!cleaned.matches(Regex("^[+*#0-9]{3,20}$"))) {
+            throw CommandException("not a valid phone number")
+        }
+        return cleaned
+    }
+
+    private fun screen(): ScreenService =
+        ScreenService.instance ?: throw CommandException("screen-reading service is off")
+
+    private fun require(args: JSONObject, name: String): String {
+        val value = args.optString(name, "")
+        if (value.isEmpty()) throw CommandException("missing argument '$name'")
+        return value
+    }
+
+    private fun describe(cmd: String, args: JSONObject): String = when (cmd) {
+        "screen.dump" -> "بقرا الشاشة"
+        "screen.current" -> "بشوف البرنامج المفتوح"
+        "screen.tap" -> "بدوس على الشاشة"
+        "screen.longPress" -> "بدوس دوسة طويلة"
+        "screen.swipe" -> "بعمل سحب على الشاشة"
+        "screen.click" -> "بدوس على عنصر"
+        "screen.setText" -> "بكتب في خانة"
+        "screen.scroll" -> "بعمل تمرير"
+        "screen.wait" -> "مستني شوية"
+        "system.global" -> "بستخدم زرار النظام: " + args.optString("action", "")
+        "app.open" -> "بفتح " + args.optString("package", "")
+        "app.list" -> "بجيب قايمة البرامج"
+        "notify.list" -> "بقرا الإشعارات"
+        "notify.dismiss" -> "بقفل إشعار"
+        "dial" -> "بفتح لوحة الاتصال"
+        "sms.compose" -> "بجهز رسالة"
+        "stop" -> "إيقاف"
+        else -> cmd
+    }
+}

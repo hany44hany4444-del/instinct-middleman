@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">إنستنكت مساعد</string>
+    <string name="accessibility_label">إنستنكت مساعد — قراءة الشاشة</string>
+    <string name="accessibility_description">بتسمح للبرنامج يقرا الشاشة اللي قدامك وينفذ أوامر من مساعدك المرتبط بالجهاز. مفيش تصوير شاشة ولا تسجيل، وكل أمر بيظهر في الإشعار.</string>
+    <string name="channel_bridge">قناة المساعد</string>
+    <string name="notif_title">إنستنكت — مساعد الجهاز</string>
+    <string name="notif_idle">جاهز</string>
+    <string name="notif_stopped">متوقف</string>
+    <string name="action_stop">إيقاف فوري</string>
+
+    <string name="btn_role">خلّيه مساعد الجهاز الافتراضي</string>
+    <string name="btn_access">تشغيل خدمة قراءة الشاشة</string>
+    <string name="btn_notif">تشغيل قراءة الإشعارات</string>
+    <string name="btn_start">تشغيل القناة</string>
+    <string name="btn_stop">إيقاف فوري</string>
+    <string name="btn_save_url">حفظ عنوان الوسيط</string>
+    <string name="hint_relay">عنوان الوسيط: wss://…</string>
+</resources>

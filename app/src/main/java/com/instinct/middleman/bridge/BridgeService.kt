@@ -1,0 +1,173 @@
+package com.instinct.middleman.bridge
+
+import android.app.Notification
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import com.instinct.middleman.MiddlemanApp
+import com.instinct.middleman.R
+import com.instinct.middleman.command.CommandRouter
+import com.instinct.middleman.core.Arm
+import com.instinct.middleman.core.State
+import com.instinct.middleman.core.StopReceiver
+import com.instinct.middleman.relay.RelayClient
+import com.instinct.middleman.relay.RelayConfig
+import com.instinct.middleman.ui.MainActivity
+import org.json.JSONObject
+
+/**
+ * Owns the outbound channel and the persistent notification. The notification
+ * always shows what is running right now and always carries the stop action.
+ */
+class BridgeService : Service() {
+
+    private var client: RelayClient? = null
+
+    private val stateListener: () -> Unit = {
+        runCatching { publishNotification() }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        State.observe(stateListener)
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                shutdown()
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_START -> Arm.save(this, true) // the user asked for it, right now
+            else -> {
+                // A restart by the system must not re-arm a channel the user stopped.
+                if (!Arm.load(this)) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+            }
+        }
+        start()
+        return START_STICKY
+    }
+
+    private fun start() {
+        if (client != null) {
+            publishNotification()
+            return
+        }
+        val notification = buildNotification()
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+
+        val config = RelayConfig.load(this)
+        if (config == null) {
+            State.currentCommand = "محتاج عنوان الوسيط في الشاشة الرئيسية"
+            State.changed()
+            return
+        }
+        val relay = RelayClient(config, CommandRouter(applicationContext))
+        client = relay
+        relay.start()
+        instance = this
+        isRunning = true
+        State.changed()
+    }
+
+    private fun shutdown() {
+        Arm.save(this, false)
+        client?.stop()
+        client = null
+        instance = null
+        isRunning = false
+        State.connected = false
+        State.currentCommand = ""
+        State.changed()
+    }
+
+    override fun onDestroy() {
+        State.forget(stateListener)
+        runCatching { client?.stop() }
+        client = null
+        instance = null
+        isRunning = false
+        super.onDestroy()
+    }
+
+    private fun buildNotification(): Notification {
+        val open = PendingIntent.getActivity(
+            this,
+            1,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val stop = PendingIntent.getBroadcast(
+            this,
+            2,
+            Intent(this, StopReceiver::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        return Notification.Builder(this, MiddlemanApp.BRIDGE_CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(getString(R.string.notif_title))
+            .setContentText(statusLine())
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setContentIntent(open)
+            .addAction(
+                Notification.Action.Builder(null, getString(R.string.action_stop), stop).build()
+            )
+            .build()
+    }
+
+    private fun statusLine(): String {
+        if (!State.armed) return getString(R.string.notif_stopped)
+        if (!State.connected) return "بجرب أوصل بالوسيط…"
+        val cmd = State.currentCommand
+        return if (cmd.isEmpty()) getString(R.string.notif_idle) else cmd
+    }
+
+    private fun publishNotification() {
+        val nm = getSystemService(android.app.NotificationManager::class.java) ?: return
+        runCatching { nm.notify(NOTIFICATION_ID, buildNotification()) }
+    }
+
+    companion object {
+        const val ACTION_START = "com.instinct.middleman.action.START"
+        const val ACTION_STOP = "com.instinct.middleman.action.STOP"
+        const val NOTIFICATION_ID = 4711
+
+        @Volatile
+        private var instance: BridgeService? = null
+
+        @Volatile
+        var isRunning: Boolean = false
+            private set
+
+        fun start(context: Context) {
+            val intent = Intent(context, BridgeService::class.java).setAction(ACTION_START)
+            context.startForegroundService(intent)
+        }
+
+        fun stop(context: Context) {
+            // stopService is allowed from the background, unlike startService.
+            context.stopService(Intent(context, BridgeService::class.java))
+        }
+
+        /** Used by the notification relay to push events to the paired client. */
+        fun broadcastEvent(event: JSONObject) {
+            runCatching { instance?.client?.event(event) }
+        }
+    }
+}
