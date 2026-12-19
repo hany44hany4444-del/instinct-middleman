@@ -81,6 +81,7 @@ class BridgeService : Service() {
         }
 
         holdWakeLock()
+        runCatching { com.instinct.middleman.keepalive.KeepAliveReceiver.schedule(this) }
 
         val config = RelayConfig.load(this)
         if (config == null) {
@@ -88,7 +89,11 @@ class BridgeService : Service() {
             State.changed()
             return
         }
-        val relay = RelayClient(config, CommandRouter(applicationContext)) {
+        val relay = RelayClient(
+            config,
+            CommandRouter(applicationContext),
+            getString(R.string.device_name)
+        ) {
             Pairing.markUsed(applicationContext)
         }
         client = relay
@@ -116,6 +121,7 @@ class BridgeService : Service() {
         releaseWakeLock()
         runCatching { com.instinct.middleman.shizuku.SecondaryDisplay.close(this) }
         runCatching { com.instinct.middleman.wake.WorkTimeout.restore(this) }
+        runCatching { com.instinct.middleman.keepalive.KeepAliveReceiver.cancel(this) }
         runCatching { com.instinct.middleman.shizuku.ShizukuClient.release() }
         Arm.save(this, false)
         client?.stop()

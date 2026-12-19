@@ -18,6 +18,8 @@ import javax.crypto.spec.SecretKeySpec
 class RelayClient(
     private val config: RelayConfig,
     private val router: CommandRouter,
+    /** The name this copy calls itself, so two installs are told apart. */
+    private val deviceName: String = "device",
     /** Called once when the first frame of a client decrypts with this code. */
     private val onFirstContact: () -> Unit = {}
 ) {
@@ -144,7 +146,13 @@ class RelayClient(
             State.connected = true
             State.lastConnectedAt = System.currentTimeMillis()
             State.changed()
-            send(JSONObject().put("cmd", "hello").put("role", "device").put("v", PROTOCOL_VERSION))
+            send(
+                JSONObject()
+                    .put("cmd", "hello")
+                    .put("role", "device")
+                    .put("v", PROTOCOL_VERSION)
+                    .put("name", deviceName)
+            )
         }
 
         override fun onText(text: String) {

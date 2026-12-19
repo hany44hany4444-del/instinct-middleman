@@ -100,4 +100,8 @@
     <string name="wake_channel">تنبيهات الشاشة</string>
     <string name="wake_title">إنستنكت</string>
     <string name="wake_text">بصحّي الشاشة عشان الشغل</string>
+    <string name="emui_title">إعدادات هواوي (EMUI)</string>
+    <string name="emui_help">هواوي بتقفل الخدمة بعد ما الشاشة تقفل لو التشغيل التلقائي مقفول. افتح «مدير الهاتف» ← «إدارة التشغيل» وفعّل البرنامج، وبعدها اسمح بالتشغيل التلقائي، وبعدها استثناء البطارية.</string>
+    <string name="btn_emui_startup">افتح إدارة التشغيل</string>
+    <string name="btn_emui_appinfo">إعدادات البرنامج</string>
 </resources>

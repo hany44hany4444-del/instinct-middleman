@@ -83,6 +83,11 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.btnStep1).setOnClickListener { openAppInfo() }
         findViewById<Button>(R.id.btnStep5).setOnClickListener { openOverlaySettings() }
         findViewById<Button>(R.id.btnStep6).setOnClickListener { askBatteryExemption() }
+        val emui = isEmui()
+        findViewById<android.view.View>(R.id.emuiBox).visibility =
+            if (emui) android.view.View.VISIBLE else android.view.View.GONE
+        findViewById<Button>(R.id.btnEmuiStartup).setOnClickListener { openStartupManager() }
+        findViewById<Button>(R.id.btnEmuiAppInfo).setOnClickListener { openAppInfo() }
         findViewById<Button>(R.id.btnKeepAwakePerm).setOnClickListener {
             val intent = Intent(
                 Settings.ACTION_MANAGE_WRITE_SETTINGS,
@@ -337,6 +342,30 @@ class MainActivity : Activity() {
         BridgeService.restart(this)
         Toast.makeText(this, getString(R.string.rotated), Toast.LENGTH_LONG).show()
         render()
+    }
+
+    /** Huawei and Honor ROMs stop foreground services after the screen locks. */
+    private fun isEmui(): Boolean {
+        val maker = (android.os.Build.MANUFACTURER + " " + android.os.Build.BRAND).lowercase()
+        return maker.contains("huawei") || maker.contains("honor")
+    }
+
+    private fun openStartupManager() {
+        val intents = listOf(
+            ComponentName(
+                "com.huawei.systemmanager",
+                "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"
+            ),
+            ComponentName(
+                "com.huawei.systemmanager",
+                "com.huawei.systemmanager.optimize.process.ProtectActivity"
+            )
+        )
+        for (component in intents) {
+            val intent = android.content.Intent().setComponent(component)
+            if (runCatching { startActivity(intent) }.isSuccess) return
+        }
+        openAppInfo()
     }
 
     private fun batteryUnrestricted(): Boolean {

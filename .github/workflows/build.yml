@@ -71,29 +71,32 @@ jobs:
         run: |
           mkdir -p out
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
-            # Re-sign so the APK carries v1, v2 and v3, which is what the phone accepts.
-            "$BT/zipalign" -p -f 4 app/build/outputs/apk/release/app-release.apk /tmp/aligned.apk
+          sign_one() {
+            SRC="$1"; DEST="$2"
+            if [ ! -f "$SRC" ]; then echo "missing $SRC"; exit 1; fi
+            "$BT/zipalign" -p -f 4 "$SRC" /tmp/aligned.apk
             if [ -f keystore/instinct-middleman.jks ]; then
               "$BT/apksigner" sign --ks keystore/instinct-middleman.jks --ks-key-alias "$KEY_ALIAS" \
                 --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --min-sdk-version 21 \
                 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
-                --out out/instinct-middleman.apk /tmp/aligned.apk
+                --out "$DEST" /tmp/aligned.apk
             else
-              cp /tmp/aligned.apk out/instinct-middleman.apk
+              cp /tmp/aligned.apk "$DEST"
             fi
-          else
-            cp app/build/outputs/apk/debug/app-debug.apk out/instinct-middleman.apk
-          fi
-          "$BT/apksigner" verify --min-sdk-version 21 --verbose out/instinct-middleman.apk
-          "$BT/aapt2" dump badging out/instinct-middleman.apk | grep -E "^package:|sdkVersion|targetSdk"
-          HASH=$(sha256sum out/instinct-middleman.apk | cut -d' ' -f1)
-          echo "$HASH  instinct-middleman.apk" > out/instinct-middleman.apk.sha256
+            "$BT/apksigner" verify --min-sdk-version 21 --verbose "$DEST"
+            "$BT/aapt2" dump badging "$DEST" | grep -E "^package:|^application-label|sdkVersion|targetSdk"
+            sha256sum "$DEST" | cut -d' ' -f1 > "$DEST.sha256"
+            echo "### $(basename "$DEST")" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            cat "$DEST.sha256" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          }
+          sign_one app/build/outputs/apk/hany/release/app-hany-release.apk out/instinct-middleman.apk
+          sign_one app/build/outputs/apk/tiktik/release/app-tiktik-release.apk out/instinct-middleman-tiktik.apk
+          HASH=$(cat out/instinct-middleman.apk.sha256)
+          HASH_TIKTIK=$(cat out/instinct-middleman-tiktik.apk.sha256)
           echo "hash=$HASH" >> "$GITHUB_OUTPUT"
-          echo "### APK sha256" >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          echo "$HASH" >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          echo "hash_tiktik=$HASH_TIKTIK" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -107,8 +110,11 @@ jobs:
           name: CI build (latest main)
           body: |
             Built by GitHub Actions from ${{ github.sha }}.
-            sha256: ${{ steps.apk.outputs.hash }}
+            instinct-middleman.apk (hany) sha256: ${{ steps.apk.outputs.hash }}
+            instinct-middleman-tiktik.apk (tiktik) sha256: ${{ steps.apk.outputs.hash_tiktik }}
           files: |
             out/instinct-middleman.apk
             out/instinct-middleman.apk.sha256
+            out/instinct-middleman-tiktik.apk
+            out/instinct-middleman-tiktik.apk.sha256
           fail_on_unmatched_files: true

@@ -190,3 +190,27 @@ aapt2 dump badging            → versionCode 14، versionName 0.9.0
 ## مااتحققش منه (محتاج جهاز)
 - إن الإشعار بالـfull-screen intent بيوقّظ الشاشة فعلًا على ColorOS (محتاج إذن الإشعارات + عدم تحسين البطارية).
 - إن `requestDismissKeyguard` بيفك قفل السحب.
+
+---
+
+# نسخة 0.9.0 — نكهة «تك تك» (هواوي Mate 10 Lite / EMUI 8)
+
+| # | الحاجة | التفاصيل |
+|---|---|---|
+| ١ | هوية منفصلة | flavour `tiktik`: `applicationId com.instinct.middleman.tiktik`، اسم «إنستنكت مساعد — تك تك». تثبيت منفصل = إعدادات وكود اقتران وغرفة وسيط خاصة، مش بتلمس نسخة هاني |
+| ٢ | اسم الجهاز | `device_name` لكل نكهة، وبيتبعت في إطار `hello` مع `role: device` عشان النسختين يتفرّقوا |
+| ٣ | أندرويد ٨ | minSdk 26 أصلًا؛ `lint` (اللي بيبلّغ عن أي API أعلى من minSdk) **صفر أخطاء**، و`setShowWhenLocked` محمي بـ`SDK>=27`، و`startForeground(type)` محمي بـ`SDK>=34` |
+| ٤ | البقاء على EMUI | `KeepAliveReceiver`: منبّه كل ١٥ دقيقة بيعيد تشغيل الخدمة لو وقعت والبرنامج مسلّح (ومش بيعيد التسليح لوحده) |
+| ٥ | شاشة إعداد هواوي | مربع بيظهر لو `MANUFACTURER/BRAND` فيها huawei/honor: «إدارة التشغيل» + «إعدادات البرنامج» + شرح التشغيل التلقائي |
+| ٦ | ملاحظة تسطيب | `docs/TIKTIK-EMUI8.md` — خطوات عربي كاملة للتسطيب والتهيئة وحل المشاكل |
+
+## التحقق
+```
+assembleHanyRelease + assembleTiktikRelease → BUILD SUCCESSFUL
+aapt2 dump badging (tiktik) → com.instinct.middleman.tiktik، label «إنستنكت مساعد — تك تك»، sdkVersion 26، targetSdk 33
+lint → 0 أخطاء
+```
+
+## مااتحققش منه
+- إن الخدمة تفضل شغالة على EMUI 8 بعد قفل الشاشة (المنبّه بيحاول، بس الجهاز لازم يجرّب).
+- إن أزرار «إدارة التشغيل» بتفتح شاشة هواوي على EMUI 8 تحديدًا (فيها fallback لإعدادات البرنامج).

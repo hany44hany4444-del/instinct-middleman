@@ -228,6 +228,44 @@
             android:layout_height="wrap_content"
             android:text="@string/step6_button" />
 
+        <LinearLayout
+            android:id="@+id/emuiBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:background="#1B4A38"
+            android:orientation="vertical"
+            android:padding="12dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/emui_title"
+                android:textColor="#C9A227"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/emui_help"
+                android:textColor="#F2F2F2"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/btnEmuiStartup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/btn_emui_startup" />
+
+            <Button
+                android:id="@+id/btnEmuiAppInfo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/btn_emui_appinfo" />
+        </LinearLayout>
+
         <TextView
             android:id="@+id/step7State"
             android:layout_width="match_parent"

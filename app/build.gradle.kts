@@ -24,6 +24,24 @@ android {
         versionName = "0.9.0"
     }
 
+    // One code base, two owners. A different applicationId means a different
+    // install: its own prefs, its own pairing code, its own relay room. Neither
+    // copy can read, overwrite or collide with the other.
+    flavorDimensions += "owner"
+    productFlavors {
+        create("hany") {
+            dimension = "owner"
+            manifestPlaceholders["appLabel"] = "إنستنكت مساعد"
+            resValue("string", "device_name", "تليفون هاني")
+        }
+        create("tiktik") {
+            dimension = "owner"
+            applicationIdSuffix = ".tiktik"
+            manifestPlaceholders["appLabel"] = "إنستنكت مساعد — تك تك"
+            resValue("string", "device_name", "تليفون تك تك")
+        }
+    }
+
     signingConfigs {
         create("release") {
             if (keystorePropsFile.exists()) {
