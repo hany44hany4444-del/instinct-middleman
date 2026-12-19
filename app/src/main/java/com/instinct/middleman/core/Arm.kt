@@ -11,8 +11,10 @@ object Arm {
     private const val PREFS = "arm"
     private const val KEY = "armed"
 
+    // A fresh install starts stopped: nothing listens and nothing reconnects until
+    // the person presses start.
     fun load(context: Context): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, true)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
 
     fun save(context: Context, value: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

@@ -80,15 +80,16 @@ class BridgeService : Service() {
             startForeground(NOTIFICATION_ID, notification)
         }
 
-        holdWakeLock()
-        runCatching { com.instinct.middleman.keepalive.KeepAliveReceiver.schedule(this) }
-
         val config = RelayConfig.load(this)
         if (config == null) {
             State.currentCommand = "محتاج عنوان الوسيط في الشاشة الرئيسية"
             State.changed()
             return
         }
+        // Nothing to keep alive without a relay address, so the lock and the
+        // alarm start only after this point.
+        holdWakeLock()
+        runCatching { com.instinct.middleman.keepalive.KeepAliveReceiver.schedule(this) }
         val relay = RelayClient(
             config,
             CommandRouter(applicationContext),
@@ -135,6 +136,7 @@ class BridgeService : Service() {
 
     override fun onDestroy() {
         releaseWakeLock()
+        runCatching { com.instinct.middleman.keepalive.KeepAliveReceiver.cancel(this) }
         State.forget(stateListener)
         runCatching { client?.stop() }
         client = null

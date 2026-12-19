@@ -79,6 +79,17 @@ The first plaintext message from each side:
 A frame that does not decrypt is dropped. After 5 undecryptable frames the phone
 closes the connection and retries with backoff (2s doubling to 60s).
 
+### The `hello` frame
+
+The device opens the channel with:
+
+```json
+{"cmd": "hello", "role": "device", "v": <protocol version>, "name": "<device name>"}
+```
+
+`name` is the flavour's own name ("تليفون هاني" / "تليفون تك تك"), so two installs
+of the same app are told apart even though each has its own room anyway.
+
 ## Commands
 
 | cmd | args | result |
@@ -176,3 +187,13 @@ apksigner verify         → v1 + v2 + v3، نفس الشهادة
 - إن Shizuku بيدي الإذن فعلًا وإن `bindUserService` بيشتغل على أندرويد ١٣ أوبو.
 - إن `overlay_display_devices` مسموح على ColorOS، وإن التطبيقات بتفتح على الشاشة التانية.
 - إن `screencap -d` بيرجّع صورة للشاشة المحاكاة على الجهاز ده.
+
+## Keep-alive on strict ROMs
+
+On ROMs that stop a foreground service when the screen locks (EMUI 8 among them)
+the device schedules an inexact repeating alarm about every fifteen minutes that
+restarts the channel if — and only if — the app is still armed. Inexact alarms are
+deferred in Doze, so the interval is roughly fifteen minutes and never a promise.
+The alarm is cancelled by the kill switch (`stop`), by the notification action and
+whenever the service is destroyed. From Android 12 a background receiver may not
+start a foreground service at all, so the alarm only helps on older releases.

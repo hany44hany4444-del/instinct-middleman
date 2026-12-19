@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">إنستنكت مساعد</string>
-    <string name="accessibility_label">إنستنكت مساعد — قراءة الشاشة</string>
     <string name="accessibility_description">بتسمح للبرنامج يقرا الشاشة اللي قدامك وينفذ أوامر من مساعدك المرتبط بالجهاز. مفيش تصوير شاشة ولا تسجيل، وكل أمر بيظهر في الإشعار.</string>
     <string name="channel_bridge">قناة المساعد</string>
     <string name="notif_title">إنستنكت — مساعد الجهاز</string>

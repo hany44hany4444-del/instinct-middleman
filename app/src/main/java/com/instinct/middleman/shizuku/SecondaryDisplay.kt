@@ -30,7 +30,7 @@ object SecondaryDisplay {
         ) ?: throw Failure(notReady(context))
 
         if (set.startsWith("exit=")) {
-            throw Failure("الشركة المصنّعة (أوبو) رفضت إنشاء شاشة تانية: $set")
+            throw Failure("النظام رفض إنشاء شاشة تانية: $set")
         }
 
         val id = waitForDisplay(context)

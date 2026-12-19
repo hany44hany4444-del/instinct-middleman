@@ -32,12 +32,16 @@ android {
         create("hany") {
             dimension = "owner"
             manifestPlaceholders["appLabel"] = "إنستنكت مساعد"
+            resValue("string", "app_name", "إنستنكت مساعد")
+            resValue("string", "accessibility_label", "إنستنكت مساعد — قراءة الشاشة")
             resValue("string", "device_name", "تليفون هاني")
         }
         create("tiktik") {
             dimension = "owner"
             applicationIdSuffix = ".tiktik"
             manifestPlaceholders["appLabel"] = "إنستنكت مساعد — تك تك"
+            resValue("string", "app_name", "إنستنكت مساعد — تك تك")
+            resValue("string", "accessibility_label", "إنستنكت مساعد — تك تك (قراءة الشاشة)")
             resValue("string", "device_name", "تليفون تك تك")
         }
     }

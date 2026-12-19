@@ -59,7 +59,7 @@ jobs:
           if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
             ./gradlew --no-daemon assembleRelease
           else
-            ./gradlew --no-daemon assembleDebug
+            ./gradlew --no-daemon assembleHanyDebug assembleTiktikDebug
           fi
 
       - name: Collect and verify
@@ -72,8 +72,17 @@ jobs:
           mkdir -p out
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           sign_one() {
-            SRC="$1"; DEST="$2"
-            if [ ! -f "$SRC" ]; then echo "missing $SRC"; exit 1; fi
+            SRC="$1"; DEST="$2"; DEBUG_SRC="$3"
+            if [ ! -f "$SRC" ]; then
+              if [ -f "$DEBUG_SRC" ]; then
+                echo "no release build; using $DEBUG_SRC (debug signed)"
+                cp "$DEBUG_SRC" "$DEST"
+                "$BT/apksigner" verify --min-sdk-version 21 "$DEST" || true
+                sha256sum "$DEST" > "$DEST.sha256"
+                return 0
+              fi
+              echo "missing $SRC"; exit 1
+            fi
             "$BT/zipalign" -p -f 4 "$SRC" /tmp/aligned.apk
             if [ -f keystore/instinct-middleman.jks ]; then
               "$BT/apksigner" sign --ks keystore/instinct-middleman.jks --ks-key-alias "$KEY_ALIAS" \
@@ -85,16 +94,18 @@ jobs:
             fi
             "$BT/apksigner" verify --min-sdk-version 21 --verbose "$DEST"
             "$BT/aapt2" dump badging "$DEST" | grep -E "^package:|^application-label|sdkVersion|targetSdk"
-            sha256sum "$DEST" | cut -d' ' -f1 > "$DEST.sha256"
+            ( cd out && sha256sum "$(basename "$DEST")" > "$(basename "$DEST").sha256" )
             echo "### $(basename "$DEST")" >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             cat "$DEST.sha256" >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
           }
-          sign_one app/build/outputs/apk/hany/release/app-hany-release.apk out/instinct-middleman.apk
-          sign_one app/build/outputs/apk/tiktik/release/app-tiktik-release.apk out/instinct-middleman-tiktik.apk
-          HASH=$(cat out/instinct-middleman.apk.sha256)
-          HASH_TIKTIK=$(cat out/instinct-middleman-tiktik.apk.sha256)
+          sign_one app/build/outputs/apk/hany/release/app-hany-release.apk out/instinct-middleman.apk \
+                   app/build/outputs/apk/hany/debug/app-hany-debug.apk
+          sign_one app/build/outputs/apk/tiktik/release/app-tiktik-release.apk out/instinct-middleman-tiktik.apk \
+                   app/build/outputs/apk/tiktik/debug/app-tiktik-debug.apk
+          HASH=$(cut -d' ' -f1 out/instinct-middleman.apk.sha256)
+          HASH_TIKTIK=$(cut -d' ' -f1 out/instinct-middleman-tiktik.apk.sha256)
           echo "hash=$HASH" >> "$GITHUB_OUTPUT"
           echo "hash_tiktik=$HASH_TIKTIK" >> "$GITHUB_OUTPUT"
 

@@ -10,8 +10,13 @@ import com.instinct.middleman.core.Arm
 
 /**
  * Some ROMs (EMUI 8 among them) stop a foreground service once the screen locks,
- * notification and all. This wakes up every fifteen minutes and puts the channel
- * back if the user left it armed. It never re-arms anything by itself.
+ * notification and all. This wakes up roughly every fifteen minutes, puts the
+ * channel back if the user left it armed, and schedules itself again for the next
+ * check. It never re-arms the app: the kill switch still wins.
+ *
+ * Inexact repeating alarms are deferred in Doze, so the interval is "about fifteen
+ * minutes", not a guarantee. Cancelled by the kill switch, the stop command and
+ * `BridgeService.onDestroy`.
  */
 class KeepAliveReceiver : BroadcastReceiver() {
 
