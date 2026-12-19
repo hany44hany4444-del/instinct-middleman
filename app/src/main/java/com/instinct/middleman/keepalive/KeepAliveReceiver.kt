@@ -15,8 +15,12 @@ import com.instinct.middleman.core.Arm
  * check. It never re-arms the app: the kill switch still wins.
  *
  * Inexact repeating alarms are deferred in Doze, so the interval is "about fifteen
- * minutes", not a guarantee. Cancelled by the kill switch, the stop command and
- * `BridgeService.onDestroy`.
+ * minutes", not a guarantee.
+ *
+ * Cancelled by every user stop path (the kill switch, the notification action, the
+ * in-app stop button, all of which go through `BridgeService.stop()`) and by this
+ * receiver itself when it finds the app disarmed. Deliberately **not** cancelled in
+ * `onDestroy`: a stop performed by the ROM is the case this alarm exists for.
  */
 class KeepAliveReceiver : BroadcastReceiver() {
 

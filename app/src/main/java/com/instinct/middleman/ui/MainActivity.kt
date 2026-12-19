@@ -220,7 +220,7 @@ class MainActivity : Activity() {
         markStep(R.id.step1State, R.string.step1_title, accessibility || notifications || assistant)
         markStep(R.id.step2State, R.string.step2_title, accessibility)
         findViewById<TextView>(R.id.step2Help).text =
-            getString(R.string.step2_help, getString(R.string.app_name))
+            getString(R.string.step2_help, getString(R.string.accessibility_label))
         findViewById<TextView>(R.id.step3Help).text =
             getString(R.string.step3_help, getString(R.string.app_name))
         markStep(R.id.step3State, R.string.step3_title, notifications)
