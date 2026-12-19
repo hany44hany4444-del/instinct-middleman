@@ -48,12 +48,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
+            android:textColor="#C8D8D0"
             android:textSize="13sp" />
 
         <TextView
             android:id="@+id/lastCommandText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:textColor="#C8D8D0"
             android:textSize="13sp" />
 
         <Button
@@ -278,6 +280,8 @@
             android:hint="@string/hint_relay"
             android:importantForAutofill="no"
             android:inputType="textUri"
+            android:textColor="#F2F2F2"
+            android:textColorHint="#8FA89B"
             android:textSize="14sp" />
 
         <Button
@@ -382,6 +386,19 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/btnKeepAwakePerm"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/btn_keep_awake_perm" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/keep_awake_note"
+            android:textColor="#C8D8D0"
+            android:textSize="12sp" />
 
         <Button
             android:id="@+id/btnStart"

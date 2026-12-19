@@ -167,3 +167,26 @@ QR: المُرمِّز اتفحص بمُفكِّك zxing مستقل (في هار
 
 - قراءة الـQR بكاميرا تليفون تاني (الفك بالبرنامج أثبت إن الشبكة صحيحة، بس مش إن الكاميرا هتقراها من شاشة Oppo).
 - إن العميل القديم فعلًا بيترفض بعد التدوير (منطقيًا: غرفة جديدة + مفتاح جديد، بس محتاج تجربة حقيقية).
+
+---
+
+# نسخة 0.9.0 — إصلاحات الشاشة والإذن + صحّي الشاشة
+
+| # | الحاجة | الملف | التفاصيل |
+|---|---|---|---|
+| ١ | المؤشر بيتحدّث | `ui/MainActivity.kt` | `refresh` بقى `handler.post { render() }`، و`render()` نفسه بيعيد توجيه نفسه للـmain لو اتندى من ثريد تاني، والـticker بيحدّث المؤشر والأوقات |
+| ٢ | ألوان صريحة | `styles.xml` + `overlay_panel.xml` + `activity_main.xml` | `textColor`/`textColorHint` على كل نص فوق خلفية مخصصة، و`editTextColor`/`textColorHint`/`alertDialogTheme` في الثيم. النِسب: 15.3:1 للنص الأساسي، 6.3:1 للـhint |
+| ٣ | إذن Shizuku | `shizuku/ShizukuClient.kt` | `addBinderReceivedListenerSticky` في `Application`، انتظار الـbinder لحد ثانيتين، `lastError` بدل بلع الاستثناء، متابعة `checkSelfPermission` ١٠ ثواني، وحالة `LIMITED_ADB` لما Shizuku يرفض يمنح الإذن |
+| ٤ | صحّي الشاشة عند الطلب | `wake/WakeScreen.kt` + `lock/UnlockActivity.kt` | إشعار بـfull-screen intent بيوقّظ الشاشة، وبعده `requestDismissKeyguard`. القفل برقم/بصمة بيرجّع رسالة واضحة إنه مش ممكن |
+| ٥ | مدة إطفاء أطول وقت الشغل | `wake/WorkTimeout.kt` | `screen.timeout` بيطوّل `SCREEN_OFF_TIMEOUT` بمقدار محدود، وبيرجّع القيمة الأصلية بالمنبّه أو عند الإيقاف. الشاشة مش بتفضل صاحية |
+| ٦ | فك القفل | `lock/Keyguard.kt` | `screen.unlock` + رسائل: «الشاشة مش مقفولة»، «القفل برقم أو بصمة…»، «اتفتح»، «أندرويد رفض» |
+
+## التحقق
+```
+gradle assembleRelease + lint → BUILD SUCCESSFUL، 0 أخطاء
+aapt2 dump badging            → versionCode 14، versionName 0.9.0
+```
+
+## مااتحققش منه (محتاج جهاز)
+- إن الإشعار بالـfull-screen intent بيوقّظ الشاشة فعلًا على ColorOS (محتاج إذن الإشعارات + عدم تحسين البطارية).
+- إن `requestDismissKeyguard` بيفك قفل السحب.

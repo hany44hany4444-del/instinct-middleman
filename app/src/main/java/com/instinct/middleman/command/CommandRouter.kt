@@ -15,6 +15,9 @@ import com.instinct.middleman.core.CommandException
 import com.instinct.middleman.core.Policy
 import com.instinct.middleman.core.State
 import com.instinct.middleman.notify.NotificationRelayService
+import com.instinct.middleman.lock.Keyguard
+import com.instinct.middleman.wake.WakeScreen
+import com.instinct.middleman.wake.WorkTimeout
 import com.instinct.middleman.shizuku.SecondaryDisplay
 import com.instinct.middleman.shizuku.ShizukuClient
 import org.json.JSONArray
@@ -170,6 +173,42 @@ class CommandRouter(private val context: Context) {
             "say.audio.cancel" -> {
                 AudioPlayer.cleanup(args.optString("id", ""))
                 JSONObject().put("ok", true)
+            }
+
+            "screen.unlock" -> {
+                val result = Keyguard.request(context)
+                JSONObject()
+                    .put("done", result == Keyguard.DISMISSED || result == Keyguard.NO_LOCK)
+                    .put("note", result)
+            }
+
+            // Wakes the screen through a full-screen notification, then tries to
+            // dismiss a swipe-only keyguard. A locked phone stays locked.
+            "wake.screen" -> {
+                WakeScreen.wake(context)
+                Thread.sleep(600)
+                val result = Keyguard.request(context)
+                JSONObject()
+                    .put("woken", true)
+                    .put("unlocked", result == Keyguard.DISMISSED || result == Keyguard.NO_LOCK)
+                    .put("note", result)
+            }
+
+            "screen.timeout" -> {
+                if (!WorkTimeout.canWrite(context)) {
+                    JSONObject()
+                        .put("done", false)
+                        .put("note", "محتاج إذن تغيير إعدادات النظام — من الشاشة الرئيسية")
+                } else {
+                    val minutes = args.optInt("minutes", 30).coerceIn(1, 240)
+                    val until = WorkTimeout.start(context, minutes)
+                    JSONObject().put("done", true).put("until", until).put("minutes", minutes)
+                }
+            }
+
+            "screen.timeout.restore" -> {
+                WorkTimeout.restore(context)
+                JSONObject().put("done", true)
             }
 
             // ---- Shizuku: a second screen, made the only way ADB is allowed to ----
@@ -355,6 +394,10 @@ class CommandRouter(private val context: Context) {
         "ui.home" -> "بروح للشاشة الرئيسية"
         "screen.text" -> "بقرا نص الشاشة"
         "say" -> "برد صوتي (TTS)"
+        "screen.unlock" -> "بفك قفل الشاشة"
+        "wake.screen" -> "بصحّي الشاشة"
+        "screen.timeout" -> "بطوّل مدة إطفاء الشاشة للشغل"
+        "screen.timeout.restore" -> "برجّع مدة إطفاء الشاشة"
         "shizuku.status" -> "بسأل Shizuku"
         "display.secondary.open", "display.hidden" -> "بفتح شاشة تانية"
         "display.secondary.list" -> "بعرض الشاشات"

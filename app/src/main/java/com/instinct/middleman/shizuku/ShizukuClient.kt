@@ -22,7 +22,7 @@ object ShizukuClient {
     private const val TAG = "ShizukuClient"
     const val PERMISSION_REQUEST = 4713
 
-    enum class State { NOT_INSTALLED, NOT_RUNNING, NEEDS_PERMISSION, DENIED, READY, TOO_OLD }
+    enum class State { NOT_INSTALLED, NOT_RUNNING, NEEDS_PERMISSION, DENIED, LIMITED_ADB, READY, TOO_OLD }
 
     class Status(val state: State, val uid: Int, val version: Int) {
         /** Arabic, ready to show or to send back over the channel. */
@@ -37,6 +37,9 @@ object ShizukuClient {
                 "الإذن مرفوض في Shizuku — افتح Shizuku وامنح الإذن للبرنامج"
             State.TOO_OLD ->
                 "إصدار Shizuku قديم ($version) — لازم ١١ أو أحدث"
+            State.LIMITED_ADB ->
+                "Shizuku رافض يمنح الإذن لأن صلاحيات ADB محدودة على الجهاز ده (قيد الشركة المصنّعة). " +
+                    "جرّب تشغّل Shizuku بكابل USB بدل الـWireless debugging، أو بـroot لو متاح"
             State.READY ->
                 "Shizuku جاهز (uid=$uid)"
         }
@@ -46,6 +49,10 @@ object ShizukuClient {
             "state" to state.name,
             "uid" to uid,
             "version" to version,
+            "binderReady" to binderReady,
+            "limitedAdb" to (state == State.LIMITED_ADB),
+            "serverPatchVersion" to serverPatch,
+            "lastError" to lastError,
             "note" to message()
         )
     }
@@ -58,6 +65,52 @@ object ShizukuClient {
     private var latch: CountDownLatch? = null
 
     private var permissionListener: Shizuku.OnRequestPermissionResultListener? = null
+
+    @Volatile
+    private var binderReady = false
+
+    @Volatile
+    private var serverPatch = -1
+
+    /** The last thing that actually went wrong, kept so it can be shown. */
+    @Volatile
+    var lastError: String = ""
+        private set
+
+    /** When the user last asked for the permission, so we can tell "limited" apart. */
+    @Volatile
+    private var requestedAt = 0L
+
+    private var binderListener: Shizuku.OnBinderReceivedListener? = null
+
+    /** Called once, from the Application, so the binder is tracked from the start. */
+    fun init() {
+        if (binderListener != null) return
+        val listener = Shizuku.OnBinderReceivedListener {
+            binderReady = true
+            serverPatch = runCatching { Shizuku.getServerPatchVersion() }.getOrDefault(-1)
+        }
+        binderListener = listener
+        runCatching { Shizuku.addBinderReceivedListenerSticky(listener) }
+            .onFailure { lastError = it.message ?: it.javaClass.simpleName }
+    }
+
+    /** Waits for the binder when Shizuku is still starting, then gives up quietly. */
+    private fun awaitBinder(millis: Long): Boolean {
+        if (runCatching { Shizuku.pingBinder() }.getOrDefault(false)) {
+            binderReady = true
+            return true
+        }
+        val deadline = System.currentTimeMillis() + millis
+        while (System.currentTimeMillis() < deadline) {
+            Thread.sleep(150)
+            if (runCatching { Shizuku.pingBinder() }.getOrDefault(false)) {
+                binderReady = true
+                return true
+            }
+        }
+        return false
+    }
 
     fun isInstalled(context: Context): Boolean = runCatching {
         context.packageManager.getPackageInfo("moe.shizuku.manager", 0)
@@ -80,11 +133,51 @@ object ShizukuClient {
         }.getOrDefault(false)
         if (granted) return Status(State.READY, uid, version)
         val denied = runCatching { Shizuku.shouldShowRequestPermissionRationale() }.getOrDefault(false)
-        return Status(if (denied) State.DENIED else State.NEEDS_PERMISSION, uid, version)
+        if (denied) return Status(State.DENIED, uid, version)
+        // We asked, Shizuku is alive, and nothing came back: that is its "ADB
+        // permissions are limited" state, where it refuses to grant anything.
+        if (requestedAt > 0L && System.currentTimeMillis() - requestedAt > LIMIT_AFTER_MS) {
+            return Status(State.LIMITED_ADB, uid, version)
+        }
+        return Status(State.NEEDS_PERMISSION, uid, version)
     }
 
-    fun requestPermission() {
-        runCatching { Shizuku.requestPermission(PERMISSION_REQUEST) }
+    /**
+     * Asks Shizuku for the permission. Returns null when the request went out, or
+     * the reason it could not, so the screen can say what happened.
+     */
+    fun requestPermission(context: Context): String? {
+        if (!awaitBinder(2000)) {
+            val why = if (isInstalled(context)) "Shizuku مش شغال" else "Shizuku مش متسطّب"
+            lastError = why
+            return why
+        }
+        return try {
+            Shizuku.requestPermission(PERMISSION_REQUEST)
+            requestedAt = System.currentTimeMillis()
+            lastError = ""
+            null
+        } catch (t: Throwable) {
+            val why = t.message ?: t.javaClass.simpleName
+            lastError = why
+            why
+        }
+    }
+
+    /** Watches for the grant for a few seconds; calls back on the main thread. */
+    fun awaitPermission(seconds: Int, onResult: (Boolean) -> Unit) {
+        Thread({
+            val deadline = System.currentTimeMillis() + seconds * 1000L
+            var granted = false
+            while (System.currentTimeMillis() < deadline) {
+                Thread.sleep(300)
+                granted = runCatching {
+                    Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+                }.getOrDefault(false)
+                if (granted) break
+            }
+            onResult(granted)
+        }, "shizuku-permission-wait").also { it.isDaemon = true }.start()
     }
 
     fun listenForPermission(onResult: (Boolean) -> Unit) {
@@ -159,4 +252,6 @@ object ShizukuClient {
         permissionListener?.let { runCatching { Shizuku.removeRequestPermissionResultListener(it) } }
         permissionListener = null
     }
+
+    private const val LIMIT_AFTER_MS = 8_000L
 }

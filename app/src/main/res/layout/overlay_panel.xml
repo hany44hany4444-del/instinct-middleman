@@ -21,6 +21,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:minHeight="48dp"
+        android:textColor="#F2F2F2"
         android:textSize="15sp" />
 
     <EditText
@@ -32,6 +33,8 @@
         android:importantForAutofill="no"
         android:inputType="text"
         android:maxLines="3"
+        android:textColor="#F2F2F2"
+        android:textColorHint="#8FA89B"
         android:textSize="15sp" />
 
     <LinearLayout
@@ -66,5 +69,6 @@
         android:id="@+id/panelTts"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/panel_tts" />
+        android:text="@string/panel_tts"
+        android:textColor="#F2F2F2" />
 </LinearLayout>

@@ -95,4 +95,9 @@
     <string name="step7_help">من غير Shizuku البرنامج بيشتغل عادي. Shizuku بيدي صلاحية ADB، وبها نقدر نفتح شاشة تانية ونصوّرها.</string>
     <string name="btn_shizuku_perm">اطلب إذن Shizuku</string>
     <string name="btn_shizuku_open">افتح Shizuku</string>
+    <string name="btn_keep_awake_perm">اسمح بتغيير مدة إطفاء الشاشة</string>
+    <string name="keep_awake_note">الشاشة بتطفي عادي. الإذن ده بيسمح نطوّل مدة الإطفاء وقت الشغل بس، وبترجع زي ما كانت بعدها.</string>
+    <string name="wake_channel">تنبيهات الشاشة</string>
+    <string name="wake_title">إنستنكت</string>
+    <string name="wake_text">بصحّي الشاشة عشان الشغل</string>
 </resources>

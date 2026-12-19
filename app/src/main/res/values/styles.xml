@@ -7,5 +7,26 @@
         <item name="android:windowBackground">#0B1F18</item>
         <item name="android:statusBarColor">#06251C</item>
         <item name="android:textColorPrimary">#F2F2F2</item>
+        <item name="android:textColorSecondary">#C8D8D0</item>
+        <item name="android:textColorHint">#8FA89B</item>
+        <item name="android:editTextColor">#F2F2F2</item>
+        <item name="android:alertDialogTheme">@style/Theme.Middleman.Dialog</item>
+    </style>
+
+    <!-- A dialog on the same dark ground, so nothing lands dark-on-dark. -->
+    <style name="Theme.Middleman.Dialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#C9A227</item>
+        <item name="android:textColorPrimary">#F2F2F2</item>
+        <item name="android:textColorSecondary">#C8D8D0</item>
+    </style>
+
+    <!-- Invisible window that only exists to keep the screen on. -->
+    <style name="Theme.Middleman.Invisible" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
     </style>
 </resources>

@@ -11,6 +11,8 @@ class MiddlemanApp : Application() {
     override fun onCreate() {
         super.onCreate()
         State.armed = Arm.load(this)
+        // Track Shizuku's binder from the first moment, not only when a screen asks.
+        runCatching { com.instinct.middleman.shizuku.ShizukuClient.init() }
         val nm = getSystemService(NotificationManager::class.java)
         if (nm != null && nm.getNotificationChannel(BRIDGE_CHANNEL) == null) {
             val ch = NotificationChannel(

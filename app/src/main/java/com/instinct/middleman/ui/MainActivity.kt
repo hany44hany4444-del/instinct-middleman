@@ -35,7 +35,11 @@ import com.instinct.middleman.relay.RelayConfig
  */
 class MainActivity : Activity() {
 
-    private val refresh: () -> Unit = { render() }
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    // State changes arrive from the relay and the command workers, never from the
+    // UI thread, so every redraw is posted instead of touched in place.
+    private val refresh: () -> Unit = { handler.post { render() } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -79,8 +83,16 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.btnStep1).setOnClickListener { openAppInfo() }
         findViewById<Button>(R.id.btnStep5).setOnClickListener { openOverlaySettings() }
         findViewById<Button>(R.id.btnStep6).setOnClickListener { askBatteryExemption() }
+        findViewById<Button>(R.id.btnKeepAwakePerm).setOnClickListener {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                Uri.parse("package:$packageName")
+            )
+            runCatching { startActivity(intent) }.onFailure { toastSettings() }
+        }
         findViewById<Button>(R.id.btnShizukuPerm).setOnClickListener {
-            com.instinct.middleman.shizuku.ShizukuClient.listenForPermission { granted ->
+            val client = com.instinct.middleman.shizuku.ShizukuClient
+            client.listenForPermission { granted ->
                 runOnUiThread {
                     Toast.makeText(
                         this,
@@ -90,7 +102,19 @@ class MainActivity : Activity() {
                     render()
                 }
             }
-            com.instinct.middleman.shizuku.ShizukuClient.requestPermission()
+            val error = client.requestPermission(this)
+            if (error != null) {
+                Toast.makeText(this, error, Toast.LENGTH_LONG).show()
+            } else {
+                client.awaitPermission(10) { granted ->
+                    runOnUiThread {
+                        if (!granted) {
+                            Toast.makeText(this, client.status(this).message(), Toast.LENGTH_LONG).show()
+                        }
+                        render()
+                    }
+                }
+            }
         }
         findViewById<Button>(R.id.btnShizukuOpen).setOnClickListener {
             val open = packageManager.getLaunchIntentForPackage("moe.shizuku.manager")
@@ -155,6 +179,10 @@ class MainActivity : Activity() {
     }
 
     private fun render() {
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+            handler.post { render() }
+            return
+        }
         val accessibility = accessibilityOn()
         val notifications = notificationAccessOn()
         val assistant = assistantRoleHeld()
@@ -171,22 +199,7 @@ class MainActivity : Activity() {
             else -> getString(R.string.banner_missing_prefix) + missing.joinToString("، ")
         }
 
-        val dot = findViewById<android.view.View>(R.id.statusDot)
-        val big = findViewById<TextView>(R.id.statusBig)
-        when {
-            !State.armed || !BridgeService.isRunning -> {
-                dot.setBackgroundResource(R.drawable.dot_red)
-                big.text = getString(R.string.status_stopped)
-            }
-            State.connected -> {
-                dot.setBackgroundResource(R.drawable.dot_green)
-                big.text = getString(R.string.status_connected)
-            }
-            else -> {
-                dot.setBackgroundResource(R.drawable.dot_yellow)
-                big.text = getString(R.string.status_trying)
-            }
-        }
+        showStatus()
         showTimes()
 
         val state = findViewById<TextView>(R.id.statusText)
@@ -235,6 +248,25 @@ class MainActivity : Activity() {
             if (State.currentCommand.isEmpty()) "آخر أمر: —" else "آخر أمر: " + State.currentCommand
     }
 
+    private fun showStatus() {
+        val dot = findViewById<android.view.View>(R.id.statusDot)
+        val big = findViewById<TextView>(R.id.statusBig)
+        when {
+            !State.armed || !BridgeService.isRunning -> {
+                dot.setBackgroundResource(R.drawable.dot_red)
+                big.text = getString(R.string.status_stopped)
+            }
+            State.connected -> {
+                dot.setBackgroundResource(R.drawable.dot_green)
+                big.text = getString(R.string.status_connected)
+            }
+            else -> {
+                dot.setBackgroundResource(R.drawable.dot_yellow)
+                big.text = getString(R.string.status_trying)
+            }
+        }
+    }
+
     private fun showTimes() {
         val fmt = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
         val connect = State.lastConnectedAt
@@ -250,12 +282,11 @@ class MainActivity : Activity() {
     /** Keeps the times honest while the screen is open. */
     private val ticker = object : Runnable {
         override fun run() {
+            showStatus()
             showTimes()
             handler.postDelayed(this, 1000L)
         }
     }
-
-    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
     private fun markStep(viewId: Int, titleId: Int, done: Boolean) {
         val state = if (done) getString(R.string.state_on) else getString(R.string.state_off)
