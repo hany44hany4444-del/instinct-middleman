@@ -194,6 +194,9 @@ On ROMs that stop a foreground service when the screen locks (EMUI 8 among them)
 the device schedules an inexact repeating alarm about every fifteen minutes that
 restarts the channel if — and only if — the app is still armed. Inexact alarms are
 deferred in Doze, so the interval is roughly fifteen minutes and never a promise.
-The alarm is cancelled by the kill switch (`stop`), by the notification action and
-whenever the service is destroyed. From Android 12 a background receiver may not
-start a foreground service at all, so the alarm only helps on older releases.
+The alarm is cancelled by every user stop path — the kill switch (`stop`), the
+notification action, the in-app stop button and `BridgeService.stop()` — and by the
+alarm itself when it finds the app disarmed. It is **not** cancelled when the
+service is destroyed: a stop performed by the ROM is the exact case the alarm
+exists for. From Android 12 a background receiver may not start a foreground
+service at all, so the alarm only helps on older releases.

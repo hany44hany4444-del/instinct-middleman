@@ -45,7 +45,9 @@ class BridgeService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
-                shutdown()
+                Arm.save(this, false)
+                com.instinct.middleman.keepalive.KeepAliveReceiver.cancel(this)
+                cleanup()
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -82,6 +84,7 @@ class BridgeService : Service() {
 
         val config = RelayConfig.load(this)
         if (config == null) {
+            releaseWakeLock()
             State.currentCommand = "محتاج عنوان الوسيط في الشاشة الرئيسية"
             State.changed()
             return
@@ -118,14 +121,19 @@ class BridgeService : Service() {
         wakeLock = null
     }
 
-    private fun shutdown() {
+    /**
+     * Everything a stop has to put back. Runs on every real stop, including the
+     * one the ROM performs itself, so no second screen or extended timeout is
+     * left behind. It deliberately does not touch the kill switch and does not
+     * cancel the keep-alive: a stop by the ROM is exactly the case the keep-alive
+     * exists for.
+     */
+    private fun cleanup() {
         releaseWakeLock()
         runCatching { com.instinct.middleman.shizuku.SecondaryDisplay.close(this) }
         runCatching { com.instinct.middleman.wake.WorkTimeout.restore(this) }
-        runCatching { com.instinct.middleman.keepalive.KeepAliveReceiver.cancel(this) }
         runCatching { com.instinct.middleman.shizuku.ShizukuClient.release() }
-        Arm.save(this, false)
-        client?.stop()
+        runCatching { client?.stop() }
         client = null
         instance = null
         isRunning = false
@@ -135,13 +143,8 @@ class BridgeService : Service() {
     }
 
     override fun onDestroy() {
-        releaseWakeLock()
-        runCatching { com.instinct.middleman.keepalive.KeepAliveReceiver.cancel(this) }
         State.forget(stateListener)
-        runCatching { client?.stop() }
-        client = null
-        instance = null
-        isRunning = false
+        cleanup()
         super.onDestroy()
     }
 
@@ -216,7 +219,13 @@ class BridgeService : Service() {
                 .onFailure { runCatching { context.startService(intent) } }
         }
 
+        /**
+         * The one user stop path. Cancels the keep-alive here, not in onDestroy:
+         * the service may already be gone, and a stop by the ROM must leave the
+         * alarm in place so the channel can come back.
+         */
         fun stop(context: Context) {
+            com.instinct.middleman.keepalive.KeepAliveReceiver.cancel(context)
             // stopService is allowed from the background, unlike startService.
             context.stopService(Intent(context, BridgeService::class.java))
         }

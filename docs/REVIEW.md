@@ -229,3 +229,16 @@ lint → 0 أخطاء
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | استثناء البطارية | زرار خطوة ٦ بس |
 | `WRITE_SETTINGS` | تطويل مدة إطفاء الشاشة وقت الشغل | كل استخدام ورا `Settings.System.canWrite`، وبيترجّع القيمة الأصلية |
 | `moe.shizuku.manager.permission.API_V23` | الشاشة التانية | إذن منفصل من Shizuku نفسه |
+
+
+## تحديث التحقق (بعد جولة المراجعة التانية)
+```
+assembleHanyRelease + assembleTiktikRelease + lint → BUILD SUCCESSFUL
+lint                                                → 0 أخطاء
+aapt2 dump badging (tiktik)                         → com.instinct.middleman.tiktik،
+                                                      label «إنستنكت مساعد — تك تك»،
+                                                      sdkVersion 26، targetSdk 33
+apksigner verify                                    → v1 + v2 + v3، الشهادة 19fd550b…
+sha256sum -c على ملف البصمة المنشور                → OK
+```
+الكوميت اللي بيتسلّم: `ee813c0` ← `البناء النهائي بعد جولة تانية` (الرابط والبصمة في تقرير التسليم).

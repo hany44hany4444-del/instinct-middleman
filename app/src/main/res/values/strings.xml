@@ -16,15 +16,15 @@
     <string name="section_channel">القناة</string>
 
     <string name="step1_title">١) السماح بالإعدادات المقيدة</string>
-    <string name="step1_help">بعض الشركات (زي أوبو وهواوي) بتقفل الصلاحيات الحساسة للبرامج اللي مش من متجر جوجل. من شاشة معلومات التطبيق: النقط الثلاثة فوق يمين ← «السماح بالإعدادات المقيدة» (الاسم ممكن يختلف من جهاز لجهاز).</string>
+    <string name="step1_help">لو التليفون رفض تفعيل الخدمات، اسمح للبرنامج بالتثبيت من مصدر غير معروف من إعدادات التطبيق. على أندرويد ١٣ وأحدث: من شاشة معلومات التطبيق ← النقط الثلاثة ← «السماح بالإعدادات المقيدة».</string>
     <string name="step1_button">افتح معلومات التطبيق</string>
 
     <string name="step2_title">٢) تفعيل خدمة قراءة الشاشة</string>
-    <string name="step2_help">من إعدادات الوصول، اختار «إنستنكت مساعد» وشغّله، ووافق على التنبيه.</string>
+    <string name="step2_help">من إعدادات الوصول، اختار «%1$s» وشغّله، ووافق على التنبيه.</string>
     <string name="step2_button">افتح إعدادات الوصول</string>
 
     <string name="step3_title">٣) الوصول للإشعارات</string>
-    <string name="step3_help">من إعدادات الوصول للإشعارات، فعّل «إنستنكت مساعد».</string>
+    <string name="step3_help">من إعدادات الوصول للإشعارات، فعّل «%1$s».</string>
     <string name="step3_button">افتح إعدادات الإشعارات</string>
 
     <string name="step4_title">٤) تعيينه مساعد الجهاز</string>

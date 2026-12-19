@@ -133,6 +133,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:id="@+id/step2Help"
             android:text="@string/step2_help"
             android:textSize="13sp" />
 
@@ -153,6 +154,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:id="@+id/step3Help"
             android:text="@string/step3_help"
             android:textSize="13sp" />
 

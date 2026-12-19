@@ -21,7 +21,11 @@ import com.instinct.middleman.core.Arm
 class KeepAliveReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
-        if (!Arm.load(context)) return
+        if (!Arm.load(context)) {
+            // Stopped by the user: stop waking the phone at all.
+            cancel(context)
+            return
+        }
         if (!BridgeService.isRunning) runCatching { BridgeService.resume(context) }
         schedule(context)
     }

@@ -78,7 +78,7 @@ jobs:
                 echo "no release build; using $DEBUG_SRC (debug signed)"
                 cp "$DEBUG_SRC" "$DEST"
                 "$BT/apksigner" verify --min-sdk-version 21 "$DEST" || true
-                sha256sum "$DEST" > "$DEST.sha256"
+                ( cd out && sha256sum "$(basename "$DEST")" > "$(basename "$DEST").sha256" )
                 return 0
               fi
               echo "missing $SRC"; exit 1
@@ -115,6 +115,7 @@ jobs:
           path: out/
 
       - name: Publish to the ci-latest release
+        if: steps.signing.outputs.signed == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ci-latest

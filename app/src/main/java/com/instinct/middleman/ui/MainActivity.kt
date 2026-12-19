@@ -219,6 +219,10 @@ class MainActivity : Activity() {
         // steps 2 and 3 be granted at all, so it counts as done once either works.
         markStep(R.id.step1State, R.string.step1_title, accessibility || notifications || assistant)
         markStep(R.id.step2State, R.string.step2_title, accessibility)
+        findViewById<TextView>(R.id.step2Help).text =
+            getString(R.string.step2_help, getString(R.string.app_name))
+        findViewById<TextView>(R.id.step3Help).text =
+            getString(R.string.step3_help, getString(R.string.app_name))
         markStep(R.id.step3State, R.string.step3_title, notifications)
         markStep(R.id.step4State, R.string.step4_title, assistant)
         markStep(R.id.step5State, R.string.step5_title, android.provider.Settings.canDrawOverlays(this))

@@ -317,6 +317,10 @@ class CommandRouter(private val context: Context) {
             "stop" -> {
                 Arm.save(context, false)
                 runCatching { com.instinct.middleman.keepalive.KeepAliveReceiver.cancel(context) }
+                runCatching { com.instinct.middleman.access.ScreenService.instance?.disableSelf() }
+                runCatching {
+                    com.instinct.middleman.notify.NotificationRelayService.instance?.requestUnbind()
+                }
                 main.postDelayed({ runCatching { BridgeService.stop(context) } }, 400L)
                 JSONObject().put("stopping", true)
             }
