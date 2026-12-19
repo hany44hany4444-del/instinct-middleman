@@ -25,6 +25,8 @@ class BootReceiver : BroadcastReceiver() {
         if (!Arm.load(context)) return
 
         runCatching { BridgeService.resume(context) }
+        // Alarms do not survive a reboot; the keep-alive has to be armed again.
+        runCatching { com.instinct.middleman.keepalive.KeepAliveReceiver.schedule(context) }
         if (OverlayService.isWanted(context) && Settings.canDrawOverlays(context)) {
             runCatching { OverlayService.start(context, showPanel = false) }
         }
